@@ -1,0 +1,101 @@
+using System.Windows;
+using CorrecteurFRJocelyn.Models;
+using CorrecteurFRJocelyn.Services;
+using CorrecteurFRJocelyn.ViewModels;
+using CorrecteurFRJocelyn.Views;
+
+namespace CorrecteurFRJocelyn;
+
+public partial class App : Application
+{
+    private OllamaService? _ollamaService;
+    private MainViewModel? _mainViewModel;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _ollamaService = new OllamaService();
+        var settingsService = new SettingsService();
+        var historyService = new HistoryService();
+
+        MainWindow? mainWindow = null;
+
+        _mainViewModel = new MainViewModel(
+            _ollamaService,
+            settingsService,
+            historyService,
+            ApplyTheme,
+            confirmAction: message =>
+                MessageBox.Show(
+                    mainWindow,
+                    message,
+                    "Confirmation",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question,
+                    MessageBoxResult.No) == MessageBoxResult.Yes,
+            openSettingsDialog: currentSettings =>
+            {
+                var vm = new SettingsViewModel(currentSettings);
+                var window = new SettingsWindow(vm)
+                {
+                    Owner = mainWindow
+                };
+                return window.ShowDialog() == true ? window.ResultSettings : null;
+            },
+            openCompareDialog: (original, corrected) =>
+            {
+                var window = new CompareWindow(original, corrected, _mainViewModel!.EditorFontSize)
+                {
+                    Owner = mainWindow
+                };
+                window.ShowDialog();
+            },
+            openHistoryDialog: (service, onSelect) =>
+            {
+                var vm = new HistoryViewModel(service, _mainViewModel!.IsHistoryEnabled);
+                var window = new HistoryWindow(vm)
+                {
+                    Owner = mainWindow
+                };
+                if (window.ShowDialog() == true && window.ChosenEntry is not null)
+                {
+                    onSelect(window.ChosenEntry);
+                }
+            },
+            copyToClipboard: text => Clipboard.SetText(text));
+
+        mainWindow = new MainWindow(_mainViewModel);
+        MainWindow = mainWindow;
+        mainWindow.Show();
+
+        _ = _mainViewModel.InitializeAsync();
+    }
+
+    public static void ApplyTheme(AppTheme theme)
+    {
+        if (Current is null)
+        {
+            return;
+        }
+
+        var merged = Current.Resources.MergedDictionaries;
+        if (merged.Count == 0)
+        {
+            return;
+        }
+
+        string source = theme == AppTheme.Sombre
+            ? "Themes/DarkTheme.xaml"
+            : "Themes/LightTheme.xaml";
+
+        merged[0] = new ResourceDictionary { Source = new Uri(source, UriKind.Relative) };
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _mainViewModel?.Dispose();
+        _ollamaService?.Dispose();
+        base.OnExit(e);
+    }
+}

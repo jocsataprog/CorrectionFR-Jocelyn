@@ -1,0 +1,5 @@
+D:\CorrecteurFR-Jocelyn\Application\publish\win-x64\CorrecteurFR-Jocelyn.exe
+D:\CorrecteurFR-Jocelyn\Application\publish\win-x64\CorrecteurFR-Jocelyn.dll
+D:\CorrecteurFR-Jocelyn\Application\publish\win-x64\CorrecteurFR-Jocelyn.deps.json
+D:\CorrecteurFR-Jocelyn\Application\publish\win-x64\CorrecteurFR-Jocelyn.runtimeconfig.json
+D:\CorrecteurFR-Jocelyn\Application\publish\win-x64\CorrecteurFR-Jocelyn.pdb

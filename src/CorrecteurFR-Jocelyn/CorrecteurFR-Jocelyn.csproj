@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>CorrecteurFRJocelyn</RootNamespace>
+    <AssemblyName>CorrecteurFR-Jocelyn</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <Version>1.0.0</Version>
+    <Authors>Jocelyn</Authors>
+    <Product>CorrecteurFR-Jocelyn</Product>
+    <Description>Application Windows native de correction, reformulation et mise en forme professionnelle en français via Ollama local.</Description>
+    <Copyright>Copyright © 2026</Copyright>
+    <StartupObject>CorrecteurFRJocelyn.App</StartupObject>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

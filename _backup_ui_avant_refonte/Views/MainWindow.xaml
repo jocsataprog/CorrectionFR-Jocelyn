@@ -1,0 +1,376 @@
+<Window x:Class="CorrecteurFRJocelyn.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CorrecteurFR-Jocelyn"
+        Width="1220"
+        Height="760"
+        MinWidth="920"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}"
+        FontFamily="{StaticResource AppFontFamily}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+
+    <Window.InputBindings>
+        <KeyBinding Key="Return" Modifiers="Control" Command="{Binding DefaultActionCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding CancelCommand}" />
+        <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding OpenSettingsCommand}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- En-tête -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource HeaderBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushSubtle}"
+                BorderThickness="0,0,0,1"
+                Padding="22,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Logo & Titre -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38"
+                            CornerRadius="10"
+                            Background="{DynamicResource AccentBrush}"
+                            Margin="0,0,12,0">
+                        <TextBlock Text="FR"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource AccentTextBrush}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="CorrecteurFR-Jocelyn"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="Correction, reformulation et rédaction professionnelle • IA locale"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Indicateur Ollama + Actions d'en-tête -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Command="{Binding CheckOllamaCommand}"
+                            ToolTip="Cliquer pour revérifier la disponibilité d'Ollama et du modèle"
+                            Style="{StaticResource HeaderButtonStyle}"
+                            Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="9" Height="9"
+                                     Fill="{Binding OllamaState, Converter={StaticResource OllamaStateToBrush}}"
+                                     Margin="0,0,7,0"
+                                     VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding OllamaBadgeText}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Content="Historique"
+                            Command="{Binding OpenHistoryCommand}"
+                            Style="{StaticResource HeaderButtonStyle}"
+                            Margin="0,0,8,0"
+                            ToolTip="Consulter l'historique local (désactivé par défaut)" />
+
+                    <Button Content="{Binding ThemeButtonLabel}"
+                            Command="{Binding ToggleThemeCommand}"
+                            Style="{StaticResource HeaderButtonStyle}"
+                            Margin="0,0,8,0"
+                            ToolTip="Basculer entre le thème clair et le thème sombre" />
+
+                    <Button Content="Paramètres"
+                            Command="{Binding OpenSettingsCommand}"
+                            Style="{StaticResource HeaderButtonStyle}"
+                            ToolTip="Ouvrir les paramètres (Ctrl+,)" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Bannière d'erreur contextuelle -->
+        <Border Grid.Row="1"
+                Visibility="{Binding HasErrorBanner, Converter={StaticResource BoolToVisibility}}"
+                Background="{DynamicResource BannerErrorBgBrush}"
+                BorderBrush="{DynamicResource BannerErrorBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="22,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="{Binding ErrorBannerMessage}"
+                           Foreground="{DynamicResource BannerErrorTextBrush}"
+                           FontSize="13"
+                           FontWeight="Medium"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+
+                <Button Grid.Column="1"
+                        Content="Revérifier"
+                        Command="{Binding CheckOllamaCommand}"
+                        Style="{StaticResource HeaderButtonStyle}"
+                        Margin="12,0,8,0"
+                        VerticalAlignment="Center" />
+
+                <Button Grid.Column="2"
+                        Content="Fermer"
+                        Command="{Binding DismissErrorCommand}"
+                        Style="{StaticResource HeaderButtonStyle}"
+                        VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- Zone principale : Original (gauche) / Corrigé (droite) -->
+        <Grid Grid.Row="2" Margin="20,18,20,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="280" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" MinWidth="280" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Carte : Texte original -->
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="0,0,0,1"
+                            Padding="16,11">
+                        <Grid>
+                            <TextBlock Text="Texte original"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="Saisie libre • jamais modifié"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource EditorBackgroundBrush}"
+                            Margin="0">
+                        <TextBox x:Name="OriginalTextBox"
+                                 Text="{Binding OriginalText, UpdateSourceTrigger=PropertyChanged}"
+                                 FontSize="{Binding EditorFontSize}"
+                                 Style="{StaticResource EditorTextBoxStyle}" />
+                    </Border>
+
+                    <Border Grid.Row="2"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="0,1,0,0"
+                            Padding="16,8">
+                        <Grid>
+                            <TextBlock Text="{Binding OriginalStats}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding DefaultModeHint}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Séparateur redimensionnable -->
+            <GridSplitter Grid.Column="1"
+                          Width="6"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Stretch"
+                          Background="Transparent"
+                          Cursor="SizeWE"
+                          ShowsPreview="True" />
+
+            <!-- Carte : Texte corrigé -->
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="0,0,0,1"
+                            Padding="16,11">
+                        <Grid>
+                            <TextBlock Text="Texte corrigé"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding LastModeLabel}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Barre de progression discrète pendant le traitement -->
+                    <ProgressBar Grid.Row="1"
+                                 Height="3"
+                                 IsIndeterminate="True"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 Foreground="{DynamicResource AccentBrush}"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+
+                    <Border Grid.Row="2"
+                            Background="{DynamicResource EditorBackgroundBrush}">
+                        <TextBox x:Name="CorrectedTextBox"
+                                 Text="{Binding CorrectedText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 FontSize="{Binding EditorFontSize}"
+                                 Style="{StaticResource EditorTextBoxStyle}" />
+                    </Border>
+
+                    <Border Grid.Row="3"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="0,1,0,0"
+                            Padding="16,8">
+                        <Grid>
+                            <TextBlock Text="{Binding CorrectedStats}"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="Sélectionnable et copiable"
+                                       FontSize="11.5"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Barre d'actions -->
+        <Border Grid.Row="3" Padding="20,4,20,16">
+            <WrapPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Button Content="Corriger"
+                        Command="{Binding CorrectCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        MinWidth="128"
+                        Margin="5,4"
+                        ToolTip="Corriger uniquement orthographe, grammaire, conjugaison, accords, ponctuation et accents" />
+
+                <Button Content="Reformuler"
+                        Command="{Binding RephraseCommand}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        MinWidth="128"
+                        Margin="5,4"
+                        ToolTip="Améliorer la fluidité et la clarté sans modifier le sens" />
+
+                <Button Content="Professionnel"
+                        Command="{Binding ProfessionalCommand}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        MinWidth="136"
+                        Margin="5,4"
+                        ToolTip="Transformer en message professionnel, poli et prêt à envoyer" />
+
+                <Button Content="Annuler"
+                        Command="{Binding CancelCommand}"
+                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"
+                        Style="{StaticResource DangerButtonStyle}"
+                        MinWidth="110"
+                        Margin="5,4"
+                        ToolTip="Annuler la requête en cours (Échap)" />
+
+                <Rectangle Width="1"
+                           Height="24"
+                           Fill="{DynamicResource BorderBrushStrong}"
+                           Margin="10,4"
+                           VerticalAlignment="Center" />
+
+                <Button Content="Comparer"
+                        Command="{Binding CompareCommand}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        MinWidth="118"
+                        Margin="5,4"
+                        ToolTip="Afficher les mots ajoutés, supprimés et modifiés" />
+
+                <Button Content="Copier"
+                        Command="{Binding CopyCommand}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        MinWidth="104"
+                        Margin="5,4"
+                        ToolTip="Copier le résultat dans le presse-papiers" />
+
+                <Button Content="Effacer"
+                        Command="{Binding ClearCommand}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        MinWidth="104"
+                        Margin="5,4"
+                        ToolTip="Vider les zones de texte après confirmation" />
+            </WrapPanel>
+        </Border>
+
+        <!-- Barre d'état inférieure -->
+        <Border Grid.Row="4"
+                Background="{DynamicResource StatusBarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrushSubtle}"
+                BorderThickness="0,1,0,0"
+                Padding="20,9">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="{Binding StatusMessage}"
+                           FontSize="12.5"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+
+                <TextBlock Grid.Column="1"
+                           Text="{Binding DurationText}"
+                           FontSize="12.5"
+                           FontWeight="Medium"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           Margin="20,0,20,0"
+                           VerticalAlignment="Center" />
+
+                <Border Grid.Column="2"
+                        Background="{DynamicResource SubtleSurfaceBrush}"
+                        CornerRadius="6"
+                        Padding="9,3">
+                    <TextBlock Text="100 % local • Aucune télémétrie"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}" />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
