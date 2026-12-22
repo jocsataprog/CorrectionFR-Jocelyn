@@ -31,3 +31,4 @@ D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\CorrecteurFR-Jocelyn.pdb
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\CorrecteurFR-Jocelyn.genruntimeconfig.cache
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\ref\CorrecteurFR-Jocelyn.dll
+D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\CorrecteurFR-Jocelyn.sourcelink.json

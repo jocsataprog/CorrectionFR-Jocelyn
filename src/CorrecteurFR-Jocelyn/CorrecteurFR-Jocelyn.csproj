@@ -14,7 +14,13 @@
     <Description>Application Windows native de correction, reformulation et mise en forme professionnelle en français via Ollama local.</Description>
     <Copyright>Copyright © 2026</Copyright>
     <StartupObject>CorrecteurFRJocelyn.App</StartupObject>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
 
 </Project>
