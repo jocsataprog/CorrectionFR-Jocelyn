@@ -11,11 +11,14 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private readonly IOllamaService _ollamaService;
     private readonly SettingsService _settingsService;
     private readonly HistoryService _historyService;
+    private readonly LearningDatabaseService _learningService;
     private readonly Action<AppTheme> _applyTheme;
     private readonly Func<string, bool> _confirmAction;
     private readonly Func<AppSettings, AppSettings?> _openSettingsDialog;
     private readonly Action<string, string> _openCompareDialog;
     private readonly Action<HistoryService, Action<HistoryEntry>> _openHistoryDialog;
+    private readonly Action<LearningDatabaseService> _openLearningDialog;
+    private readonly Action<AppSettings> _openTestsDashboard;
     private readonly Action<string> _copyToClipboard;
 
     private readonly DispatcherTimer _elapsedTimer;
@@ -38,21 +41,27 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         IOllamaService ollamaService,
         SettingsService settingsService,
         HistoryService historyService,
+        LearningDatabaseService learningService,
         Action<AppTheme> applyTheme,
         Func<string, bool> confirmAction,
         Func<AppSettings, AppSettings?> openSettingsDialog,
         Action<string, string> openCompareDialog,
         Action<HistoryService, Action<HistoryEntry>> openHistoryDialog,
+        Action<LearningDatabaseService> openLearningDialog,
+        Action<AppSettings> openTestsDashboard,
         Action<string> copyToClipboard)
     {
         _ollamaService = ollamaService;
         _settingsService = settingsService;
         _historyService = historyService;
+        _learningService = learningService;
         _applyTheme = applyTheme;
         _confirmAction = confirmAction;
         _openSettingsDialog = openSettingsDialog;
         _openCompareDialog = openCompareDialog;
         _openHistoryDialog = openHistoryDialog;
+        _openLearningDialog = openLearningDialog;
+        _openTestsDashboard = openTestsDashboard;
         _copyToClipboard = copyToClipboard;
 
         _settings = _settingsService.Load();
@@ -80,6 +89,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         CheckOllamaCommand = new AsyncRelayCommand(CheckOllamaAsync, () => !_isCheckingOllama);
         OpenSettingsCommand = new RelayCommand(OpenSettings);
         OpenHistoryCommand = new RelayCommand(OpenHistory);
+        OpenLearningCommand = new RelayCommand(OpenLearning);
+        OpenTestsDashboardCommand = new RelayCommand(() => _openTestsDashboard(_settings.Clone()));
+        ValidateAndSaveCommand = new RelayCommand(ValidateAndSave, CanValidateAndSave);
         ToggleThemeCommand = new RelayCommand(ToggleTheme);
         DismissErrorCommand = new RelayCommand(() => ErrorBannerMessage = null);
     }
@@ -211,6 +223,9 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public AsyncRelayCommand CheckOllamaCommand { get; }
     public RelayCommand OpenSettingsCommand { get; }
     public RelayCommand OpenHistoryCommand { get; }
+    public RelayCommand OpenLearningCommand { get; }
+    public RelayCommand OpenTestsDashboardCommand { get; }
+    public RelayCommand ValidateAndSaveCommand { get; }
     public RelayCommand ToggleThemeCommand { get; }
     public RelayCommand DismissErrorCommand { get; }
 
@@ -312,12 +327,27 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
                 }
             }
 
-            var result = await _ollamaService.ProcessTextAsync(sourceText, mode, _settings, token);
+            // Recherche des exemples validés pertinents UNIQUEMENT dans le mode actif.
+            var relevantExamples = _learningService.FindRelevantExamples(mode, sourceText, maxResults: 4);
+
+            var result = await _ollamaService.ProcessTextAsync(
+                sourceText,
+                mode,
+                _settings,
+                token,
+                relevantExamples);
+
+            if (relevantExamples.Count > 0)
+            {
+                _learningService.IncrementUsage(relevantExamples.Select(e => e.Id));
+            }
 
             CorrectedText = result.Text;
             OllamaStatus = OllamaStatus.Ready(_settings.ModelName);
             DurationText = $"Durée : {result.Elapsed.TotalSeconds:F2} s";
-            StatusMessage = $"{mode.ToDisplayName()} terminé avec succès.";
+            StatusMessage = relevantExamples.Count > 0
+                ? $"{mode.ToDisplayName()} terminé ({relevantExamples.Count} exemple{(relevantExamples.Count > 1 ? "s" : "")} mémorisé{(relevantExamples.Count > 1 ? "s" : "")} réutilisé{(relevantExamples.Count > 1 ? "s" : "")})."
+                : $"{mode.ToDisplayName()} terminé avec succès.";
 
             if (_settings.HistoryEnabled)
             {
@@ -472,6 +502,35 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         });
     }
 
+    private void OpenLearning()
+    {
+        _openLearningDialog(_learningService);
+    }
+
+    private bool CanValidateAndSave() =>
+        !IsBusy &&
+        !string.IsNullOrWhiteSpace(OriginalText) &&
+        !string.IsNullOrWhiteSpace(CorrectedText);
+
+    private void ValidateAndSave()
+    {
+        if (!CanValidateAndSave())
+        {
+            return;
+        }
+
+        try
+        {
+            _learningService.SaveValidatedExample(_lastUsedMode, OriginalText, CorrectedText);
+            StatusMessage = $"Exemple validé et mémorisé dans le mode « {_lastUsedMode.ToDisplayName()} ».";
+        }
+        catch
+        {
+            ErrorBannerMessage = "Impossible d'enregistrer l'exemple dans la base locale SQLite.";
+            StatusMessage = "Échec de l'enregistrement de l'exemple.";
+        }
+    }
+
     private void ToggleTheme()
     {
         _settings.Theme = _settings.Theme == AppTheme.Clair ? AppTheme.Sombre : AppTheme.Clair;
@@ -490,6 +549,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         CopyCommand.RaiseCanExecuteChanged();
         ClearCommand.RaiseCanExecuteChanged();
         CompareCommand.RaiseCanExecuteChanged();
+        ValidateAndSaveCommand.RaiseCanExecuteChanged();
     }
 
     private static string FormatStats(string text)

@@ -1,9 +1,23 @@
+using System.Text;
 using CorrecteurFRJocelyn.Models;
 
 namespace CorrecteurFRJocelyn.Services;
 
 public static class PromptBuilder
 {
+    private const string CorrigerWithExamplesSystemPrompt = """
+        Tu es CorrecteurFR-Jocelyn, un correcteur professionnel spécialisé exclusivement dans la langue française.
+
+        MISSION :
+        Corriger uniquement les fautes d'orthographe, de grammaire, de conjugaison, d'accord, d'accents et de ponctuation.
+
+        RÈGLES OBLIGATOIRES :
+        1. Ne jamais reformuler inutilement une phrase déjà correcte.
+        2. Conserver exactement le sens, le ton, les noms propres, les dates, les montants et les références.
+        3. Ne jamais ajouter ni supprimer d'informations.
+        4. Appliquer avec cohérence les préférences démontrées dans les exemples validés ci-dessous lorsqu'elles s'appliquent.
+        5. Répondre uniquement avec le texte corrigé, sans explication, sans commentaire et sans guillemets englobants.
+        """;
     private const string ReformulerSystemPrompt = """
         Tu es CorrecteurFR-Jocelyn, un assistant spécialisé exclusivement dans la langue française.
 
@@ -52,17 +66,37 @@ public static class PromptBuilder
 
     /// <summary>
     /// Construit une liste de messages indépendante (sans historique de conversation).
-    /// Pour le mode Corriger, le prompt système intégré du modèle Ollama existant est utilisé tel quel.
+    /// Pour le mode Corriger sans exemples mémorisés, le prompt système intégré du modèle Ollama existant est utilisé tel quel.
     /// </summary>
     public static List<OllamaMessage> BuildMessages(string text, CorrectionMode mode)
+        => BuildMessages(text, mode, relevantExamples: null);
+
+    public static List<OllamaMessage> BuildMessages(
+        string text,
+        CorrectionMode mode,
+        IReadOnlyList<LearningExample>? relevantExamples)
     {
+        // Sécurité stricte : ne conserver que les exemples correspondant exactement au mode actif.
+        var modeExamples = relevantExamples?
+            .Where(e => e.Mode == mode &&
+                        !string.IsNullOrWhiteSpace(e.OriginalText) &&
+                        !string.IsNullOrWhiteSpace(e.ValidatedText))
+            .ToList();
+
+        bool hasExamples = modeExamples is { Count: > 0 };
         var messages = new List<OllamaMessage>(2);
 
         switch (mode)
         {
             case CorrectionMode.Corriger:
-                // Utilise le prompt système natif du modèle correcteurfr-jocelyn:latest
-                // sans l'écraser, afin de garantir une correction stricte et fidèle.
+                if (hasExamples)
+                {
+                    messages.Add(new OllamaMessage
+                    {
+                        Role = "system",
+                        Content = AppendExamplesBlock(CorrigerWithExamplesSystemPrompt, modeExamples!, "Correction")
+                    });
+                }
                 messages.Add(new OllamaMessage
                 {
                     Role = "user",
@@ -74,7 +108,9 @@ public static class PromptBuilder
                 messages.Add(new OllamaMessage
                 {
                     Role = "system",
-                    Content = ReformulerSystemPrompt
+                    Content = hasExamples
+                        ? AppendExamplesBlock(ReformulerSystemPrompt, modeExamples!, "Reformulation")
+                        : ReformulerSystemPrompt
                 });
                 messages.Add(new OllamaMessage
                 {
@@ -87,7 +123,9 @@ public static class PromptBuilder
                 messages.Add(new OllamaMessage
                 {
                     Role = "system",
-                    Content = ProfessionnelSystemPrompt
+                    Content = hasExamples
+                        ? AppendExamplesBlock(ProfessionnelSystemPrompt, modeExamples!, "Version professionnelle")
+                        : ProfessionnelSystemPrompt
                 });
                 messages.Add(new OllamaMessage
                 {
@@ -106,6 +144,30 @@ public static class PromptBuilder
         }
 
         return messages;
+    }
+
+    private static string AppendExamplesBlock(
+        string baseSystemPrompt,
+        IReadOnlyList<LearningExample> examples,
+        string outputLabel)
+    {
+        var sb = new StringBuilder(baseSystemPrompt.TrimEnd());
+        sb.AppendLine();
+        sb.AppendLine();
+        sb.AppendLine("EXEMPLES VALIDÉS PAR L'UTILISATEUR (à suivre lorsqu'ils sont pertinents) :");
+
+        for (int i = 0; i < examples.Count; i++)
+        {
+            var ex = examples[i];
+            sb.AppendLine();
+            sb.AppendLine($"Exemple {i + 1} :");
+            sb.AppendLine("Texte :");
+            sb.AppendLine(ex.OriginalText.Trim());
+            sb.AppendLine($"{outputLabel} :");
+            sb.AppendLine(ex.ValidatedText.Trim());
+        }
+
+        return sb.ToString();
     }
 
     public static OllamaOptions? BuildOptions(string text, CorrectionMode mode)

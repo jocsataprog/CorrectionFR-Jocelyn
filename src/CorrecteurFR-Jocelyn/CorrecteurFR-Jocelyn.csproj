@@ -21,6 +21,7 @@
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\test_cases.json" />
   </ItemGroup>
 
 </Project>

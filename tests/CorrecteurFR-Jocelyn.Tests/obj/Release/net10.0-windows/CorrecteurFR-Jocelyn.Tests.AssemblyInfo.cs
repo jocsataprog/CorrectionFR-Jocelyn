@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CorrecteurFR-Jocelyn.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3edecb5bf4221a9b00178573925082f3daf7cfaa")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5799815f271359409c4a0fedcc31ec7cb2af64f4")]
 [assembly: System.Reflection.AssemblyProductAttribute("CorrecteurFR-Jocelyn.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CorrecteurFR-Jocelyn.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

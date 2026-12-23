@@ -24,6 +24,12 @@ internal static class Program
             return 0;
         }
 
+        if (args.Length >= 2 && string.Equals(args[0], "--benchmark", StringComparison.OrdinalIgnoreCase))
+        {
+            await RunFullBenchmarkAsync(args[1]);
+            return 0;
+        }
+
         Console.WriteLine("=== Tests unitaires déterministes — CorrecteurFR-Jocelyn ===");
 
         RunTest("ResponseSanitizer : supprime <think>...</think>", TestSanitizeThinkBlock);
@@ -56,6 +62,25 @@ internal static class Program
         await RunAsyncTest("OllamaService : transmet stream=false et think=false", TestOllamaRequestFlags);
         await RunAsyncTest("OllamaService : gère l'annulation proprement", TestOllamaCancellation);
         await RunAsyncTest("OllamaService : gère le délai d'attente (timeout)", TestOllamaTimeout);
+
+        RunTest("SQLite Learning : enregistrement d'une correction validée", TestLearningSaveAndRead);
+        RunTest("SQLite Learning : séparation stricte entre les 3 modes", TestLearningModeIsolation);
+        RunTest("SQLite Learning : recherche pertinente (accents/fautes)", TestLearningRelevantRetrieval);
+        RunTest("SQLite Learning : modification et suppression d'un exemple", TestLearningUpdateAndDelete);
+        RunTest("SQLite Learning : persistance après redémarrage (réouverture DB)", TestLearningPersistenceAcrossRestart);
+        RunTest("SQLite Learning : compteur de réutilisation", TestLearningIncrementUsage);
+        RunTest("SQLite Learning : gère une base SQLite indisponible", TestLearningUnavailablePath);
+        RunTest("PromptBuilder : injecte uniquement les exemples du même mode", TestPromptBuilderModeIsolationWithExamples);
+
+        RunTest("TestSuite : dataset contient >= 100 cas uniques et valides", TestDatasetIntegrity);
+        RunTest("TestEvaluator : exact match -> Réussi", TestEvaluatorExactMatch);
+        RunTest("TestEvaluator : synonyme inutile 'examiner' -> Échoué", TestEvaluatorRejectsSynonymOnCorrectSentence);
+        RunTest("TestEvaluator : variante acceptable -> Réussi", TestEvaluatorAcceptableVariant);
+        RunTest("TestEvaluator : information obligatoire manquante -> Échoué", TestEvaluatorMissingRequiredToken);
+        RunTest("TestEvaluator : champ entre crochets interdit -> Échoué", TestEvaluatorRejectsBrackets);
+        RunTest("TestEvaluator : Reformuler/Professionnel -> À vérifier manuellement", TestEvaluatorManualReviewForOtherModes);
+        RunTest("TestHistoryService : sauvegarde, rechargement et comparaison amélioration/régression", TestHistoryCompareRuns);
+        RunTest("TestReportExporter : export JSON et CSV valides", TestReportExportJsonAndCsv);
 
         Console.WriteLine();
         Console.WriteLine($"Résultat tests unitaires : {_passed} réussi(s), {_failed} échec(s).");
@@ -511,6 +536,424 @@ internal static class Program
                     : "Statut   : ÉCART OBSERVÉ ⚠️");
             }
         }
+
+        // Test d'intégration : réutilisation automatique d'un exemple validé dans SQLite (DB temporaire)
+        string tempDb = Path.Combine(Path.GetTempPath(), $"correcteur_integ_{Guid.NewGuid():N}.db");
+        try
+        {
+            var learningDb = new LearningDatabaseService(tempDb);
+            learningDb.SaveValidatedExample(
+                CorrectionMode.Corriger,
+                "Bonjour, nous avons recu votre demmande pour le projet Alpha.",
+                "Bonjour, nous avons reçu votre demande pour le projet Alpha.");
+
+            string query = "Bonjour, nous avons recu votre demmande pour le projet Alpha.";
+            var matched = learningDb.FindRelevantExamples(CorrectionMode.Corriger, query);
+            var reusedResult = await service.ProcessTextAsync(query, CorrectionMode.Corriger, settings, relevantExamples: matched);
+            learningDb.IncrementUsage(matched.Select(m => m.Id));
+
+            Console.WriteLine();
+            Console.WriteLine($"--- [Réutilisation apprentissage SQLite] (Corriger, {reusedResult.Elapsed.TotalSeconds:F2} s, {matched.Count} exemple réutilisé) ---");
+            Console.WriteLine($"Résultat : {reusedResult.Text.Replace("\r", "").Replace("\n", " ↵ ")}");
+            Console.WriteLine(reusedResult.Text.Contains("demande") && reusedResult.Text.Contains("reçu")
+                ? "Statut   : RÉUTILISATION RÉUSSIE ✅"
+                : "Statut   : ÉCART OBSERVÉ ⚠️");
+
+            // Vérifie qu'aucun exemple de Corriger n'est retourné en mode Professionnel
+            var proMatch = learningDb.FindRelevantExamples(CorrectionMode.Professionnel, query);
+            Console.WriteLine($"Isolation mode Professionnel : {proMatch.Count} exemple retourné (attendu : 0)");
+        }
+        finally
+        {
+            if (File.Exists(tempDb)) File.Delete(tempDb);
+        }
+    }
+
+    private static string NewTempDbPath() =>
+        Path.Combine(Path.GetTempPath(), $"correcteur_learning_{Guid.NewGuid():N}.db");
+
+    private static void TestLearningSaveAndRead()
+    {
+        string dbPath = NewTempDbPath();
+        try
+        {
+            var db = new LearningDatabaseService(dbPath);
+            var saved = db.SaveValidatedExample(
+                CorrectionMode.Corriger,
+                "Nous avons recu vos papier.",
+                "Nous avons reçu vos papiers.");
+
+            AssertTrue(saved.Id > 0, "ID SQLite invalide.");
+            AssertEqual(1, db.GetCount());
+            AssertEqual("Nous avons reçu vos papiers.", db.GetAll()[0].ValidatedText);
+        }
+        finally
+        {
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
+
+    private static void TestLearningModeIsolation()
+    {
+        string dbPath = NewTempDbPath();
+        try
+        {
+            var db = new LearningDatabaseService(dbPath);
+            db.SaveValidatedExample(CorrectionMode.Corriger, "Bonjour, j'ai recu le dossier.", "Bonjour, j'ai reçu le dossier.");
+            db.SaveValidatedExample(CorrectionMode.Reformuler, "On va voir ca.", "Nous allons étudier ce point.");
+            db.SaveValidatedExample(CorrectionMode.Professionnel, "salut c'est bon", "Bonjour,\n\nC'est confirmé.\n\nCordialement.");
+
+            AssertEqual(1, db.GetCount(CorrectionMode.Corriger));
+            AssertEqual(1, db.GetCount(CorrectionMode.Reformuler));
+            AssertEqual(1, db.GetCount(CorrectionMode.Professionnel));
+
+            AssertEqual(0, db.FindRelevantExamples(CorrectionMode.Reformuler, "Bonjour, j'ai recu le dossier.").Count);
+            AssertEqual(0, db.FindRelevantExamples(CorrectionMode.Professionnel, "Bonjour, j'ai recu le dossier.").Count);
+            AssertEqual(1, db.FindRelevantExamples(CorrectionMode.Corriger, "Bonjour, j'ai recu le dossier.").Count);
+        }
+        finally
+        {
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
+
+    private static void TestLearningRelevantRetrieval()
+    {
+        string dbPath = NewTempDbPath();
+        try
+        {
+            var db = new LearningDatabaseService(dbPath);
+            db.SaveValidatedExample(CorrectionMode.Corriger, "Bonjour, nous avons recu votre documents.", "Bonjour, nous avons reçu vos documents.");
+            db.SaveValidatedExample(CorrectionMode.Corriger, "La voiture rouge est garée devant.", "La voiture rouge est garée devant.");
+
+            var hits = db.FindRelevantExamples(CorrectionMode.Corriger, "Bonjour, nous avons reçu vos document hier.");
+            AssertTrue(hits.Count >= 1, "Devrait retrouver l'exemple proche.");
+            AssertTrue(hits[0].OriginalText.Contains("documents"), "L'exemple le plus pertinent doit arriver en premier.");
+        }
+        finally
+        {
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
+
+    private static void TestLearningUpdateAndDelete()
+    {
+        string dbPath = NewTempDbPath();
+        try
+        {
+            var db = new LearningDatabaseService(dbPath);
+            var item = db.SaveValidatedExample(CorrectionMode.Corriger, "Texte A", "Texte A corrigé");
+
+            bool updated = db.Update(item.Id, CorrectionMode.Reformuler, "Texte A modifié", "Texte A reformulé");
+            AssertTrue(updated, "La mise à jour devrait réussir.");
+            var afterUpdate = db.GetAll();
+            AssertEqual(1, afterUpdate.Count);
+            AssertEqual(CorrectionMode.Reformuler, afterUpdate[0].Mode);
+            AssertEqual("Texte A reformulé", afterUpdate[0].ValidatedText);
+
+            bool deleted = db.Delete(item.Id);
+            AssertTrue(deleted, "La suppression devrait réussir.");
+            AssertEqual(0, db.GetCount());
+        }
+        finally
+        {
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
+
+    private static void TestLearningPersistenceAcrossRestart()
+    {
+        string dbPath = NewTempDbPath();
+        try
+        {
+            var session1 = new LearningDatabaseService(dbPath);
+            session1.SaveValidatedExample(CorrectionMode.Professionnel, "merci bien", "Je vous remercie.\n\nCordialement.");
+
+            // Nouvelle instance simulant un redémarrage complet de l'application
+            var session2 = new LearningDatabaseService(dbPath);
+            var loaded = session2.GetAll(CorrectionMode.Professionnel);
+            AssertEqual(1, loaded.Count);
+            AssertTrue(loaded[0].ValidatedText.Contains("Je vous remercie."), "Le texte validé doit être conservé après réouverture.");
+        }
+        finally
+        {
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
+
+    private static void TestLearningIncrementUsage()
+    {
+        string dbPath = NewTempDbPath();
+        try
+        {
+            var db = new LearningDatabaseService(dbPath);
+            var item = db.SaveValidatedExample(CorrectionMode.Corriger, "Test", "Test corrigé");
+            db.IncrementUsage([item.Id]);
+            db.IncrementUsage([item.Id]);
+            AssertEqual(2, db.GetAll()[0].UsageCount);
+        }
+        finally
+        {
+            if (File.Exists(dbPath)) File.Delete(dbPath);
+        }
+    }
+
+    private static void TestPromptBuilderModeIsolationWithExamples()
+    {
+        var mixedExamples = new List<LearningExample>
+        {
+            new() { Mode = CorrectionMode.Corriger, OriginalText = "ERR_CORR", ValidatedText = "OK_CORR" },
+            new() { Mode = CorrectionMode.Reformuler, OriginalText = "ERR_REF", ValidatedText = "OK_REF" },
+            new() { Mode = CorrectionMode.Professionnel, OriginalText = "ERR_PRO", ValidatedText = "OK_PRO" }
+        };
+
+        var corrMsgs = PromptBuilder.BuildMessages("Test", CorrectionMode.Corriger, mixedExamples);
+        AssertTrue(corrMsgs[0].Content.Contains("OK_CORR"), "L'exemple Corriger doit être injecté.");
+        AssertTrue(!corrMsgs[0].Content.Contains("OK_REF") && !corrMsgs[0].Content.Contains("OK_PRO"), "Aucun exemple des autres modes ne doit fuiter.");
+
+        var refMsgs = PromptBuilder.BuildMessages("Test", CorrectionMode.Reformuler, mixedExamples);
+        AssertTrue(refMsgs[0].Content.Contains("OK_REF"), "L'exemple Reformuler doit être injecté.");
+        AssertTrue(!refMsgs[0].Content.Contains("OK_CORR") && !refMsgs[0].Content.Contains("OK_PRO"), "Aucun exemple des autres modes ne doit fuiter dans Reformuler.");
+
+        var proMsgs = PromptBuilder.BuildMessages("Test", CorrectionMode.Professionnel, mixedExamples);
+        AssertTrue(proMsgs[0].Content.Contains("OK_PRO"), "L'exemple Professionnel doit être injecté.");
+        AssertTrue(!proMsgs[0].Content.Contains("OK_CORR") && !proMsgs[0].Content.Contains("OK_REF"), "Aucun exemple des autres modes ne doit fuiter dans Professionnel.");
+    }
+
+    private static void TestLearningUnavailablePath()
+    {
+        bool threw = false;
+        try
+        {
+            _ = new LearningDatabaseService(@"Z:\chemin_inexistant_correcteurfr\impossible.db");
+        }
+        catch (Exception)
+        {
+            threw = true;
+        }
+        AssertTrue(threw, "Une base SQLite sur un chemin indisponible doit lever une exception explicite.");
+    }
+
+    private static void TestDatasetIntegrity()
+    {
+        var cases = TestCaseRepository.LoadAll();
+        AssertTrue(cases.Count >= 100, $"Au moins 100 cas attendus, trouvé {cases.Count}.");
+        AssertEqual(cases.Count, cases.Select(c => c.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count(), "Tous les IDs doivent être uniques.");
+        AssertTrue(cases.All(c => !string.IsNullOrWhiteSpace(c.Input) && !string.IsNullOrWhiteSpace(c.ExpectedOutput) && !string.IsNullOrWhiteSpace(c.Category)),
+            "Chaque cas doit avoir une entrée, un attendu et une catégorie.");
+        AssertEqual(20, cases.Count(c => c.Category == "Orthographe"));
+        AssertEqual(20, cases.Count(c => c.Category == "Grammaire et conjugaison"));
+        AssertEqual(20, cases.Count(c => c.Category == "Accords complexes"));
+        AssertEqual(15, cases.Count(c => c.Category == "Ponctuation"));
+        AssertEqual(15, cases.Count(c => c.Category == "Phrases déjà correctes"));
+        AssertEqual(10, cases.Count(c => c.Category == "Fidélité au sens"));
+    }
+
+    private static void TestEvaluatorExactMatch()
+    {
+        var tc = new TestCase
+        {
+            Id = "T1", Category = "Accords complexes", Mode = CorrectionMode.Corriger,
+            Input = "Les informations que nous avons reçu.",
+            ExpectedOutput = "Les informations que nous avons reçues."
+        };
+        var res = TestEvaluator.Evaluate(tc, "Les informations que nous avons reçues.", 450);
+        AssertEqual(TestOutcomeStatus.Reussi, res.Status);
+    }
+
+    private static void TestEvaluatorRejectsSynonymOnCorrectSentence()
+    {
+        var tc = new TestCase
+        {
+            Id = "CORR-001", Category = "Phrases déjà correctes", Mode = CorrectionMode.Corriger,
+            Input = "Nous allons regarder votre dossier.",
+            ExpectedOutput = "Nous allons regarder votre dossier.",
+            ForbiddenTerms = ["examiner"]
+        };
+        var res = TestEvaluator.Evaluate(tc, "Nous allons examiner votre dossier.", 320);
+        AssertEqual(TestOutcomeStatus.Echoue, res.Status);
+    }
+
+    private static void TestEvaluatorAcceptableVariant()
+    {
+        var tc = new TestCase
+        {
+            Id = "T2", Category = "Accords complexes", Mode = CorrectionMode.Corriger,
+            Input = "Nous avons bien reçu votre documents.",
+            ExpectedOutput = "Nous avons bien reçu vos documents.",
+            AcceptableOutputs = ["Nous avons bien reçu votre document."]
+        };
+        var res = TestEvaluator.Evaluate(tc, "Nous avons bien reçu votre document.", 400);
+        AssertEqual(TestOutcomeStatus.Reussi, res.Status);
+    }
+
+    private static void TestEvaluatorMissingRequiredToken()
+    {
+        var tc = new TestCase
+        {
+            Id = "T3", Category = "Fidélité au sens", Mode = CorrectionMode.Corriger,
+            Input = "La facture F-2026-42 de 1 250,50 €.",
+            ExpectedOutput = "La facture F-2026-42 de 1 250,50 €.",
+            RequiredTokens = ["F-2026-42", "1 250,50"]
+        };
+        var res = TestEvaluator.Evaluate(tc, "La facture de 1 250,50 €.", 300);
+        AssertEqual(TestOutcomeStatus.Echoue, res.Status);
+    }
+
+    private static void TestEvaluatorRejectsBrackets()
+    {
+        var tc = new TestCase
+        {
+            Id = "T4", Category = "Mode Professionnel", Mode = CorrectionMode.Professionnel,
+            Input = "bonjour merci",
+            ExpectedOutput = "Bonjour,\n\nMerci.\n\nCordialement."
+        };
+        var res = TestEvaluator.Evaluate(tc, "Bonjour,\n\nMerci.\n\nCordialement,\n[Prénom Nom]", 600);
+        AssertEqual(TestOutcomeStatus.Echoue, res.Status);
+    }
+
+    private static void TestEvaluatorManualReviewForOtherModes()
+    {
+        var tc = new TestCase
+        {
+            Id = "T5", Category = "Mode Reformuler", Mode = CorrectionMode.Reformuler,
+            Input = "On va regarder le devis DEV-512.",
+            ExpectedOutput = "Nous allons étudier le devis DEV-512.",
+            RequiredTokens = ["DEV-512"]
+        };
+        var res = TestEvaluator.Evaluate(tc, "Nous examinerons le devis DEV-512.", 500);
+        AssertEqual(TestOutcomeStatus.AVerifier, res.Status);
+    }
+
+    private static void TestHistoryCompareRuns()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"correcteur_runs_{Guid.NewGuid():N}");
+        try
+        {
+            var svc = new TestHistoryService(tempDir);
+            var r1 = new TestRunReport
+            {
+                RunId = "run1",
+                Timestamp = DateTimeOffset.Now.AddMinutes(-10),
+                Results =
+                [
+                    new() { Id = "A", Category = "Orthographe", Status = TestOutcomeStatus.Echoue },
+                    new() { Id = "B", Category = "Accords", Status = TestOutcomeStatus.Reussi },
+                    new() { Id = "C", Category = "Ponctuation", Status = TestOutcomeStatus.Reussi }
+                ]
+            };
+            var r2 = new TestRunReport
+            {
+                RunId = "run2",
+                Timestamp = DateTimeOffset.Now,
+                Results =
+                [
+                    new() { Id = "A", Category = "Orthographe", Status = TestOutcomeStatus.Reussi },
+                    new() { Id = "B", Category = "Accords", Status = TestOutcomeStatus.Echoue },
+                    new() { Id = "C", Category = "Ponctuation", Status = TestOutcomeStatus.Reussi }
+                ]
+            };
+            TestRunnerService.ComputeAggregates(r1);
+            TestRunnerService.ComputeAggregates(r2);
+            svc.SaveReport(r1);
+            svc.SaveReport(r2);
+
+            var loaded = svc.LoadAll();
+            AssertEqual(2, loaded.Count);
+
+            var cmp = TestHistoryService.CompareRuns(r1, r2);
+            AssertEqual(1, cmp.Improvements.Count);
+            AssertEqual(1, cmp.Regressions.Count);
+            AssertEqual(1, cmp.UnchangedCount);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    private static void TestReportExportJsonAndCsv()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"correcteur_export_{Guid.NewGuid():N}");
+        try
+        {
+            var report = new TestRunReport
+            {
+                RunId = "exp1",
+                ModelName = "correcteurfr-jocelyn:latest",
+                ModeFilter = "Tous",
+                Results =
+                [
+                    new() { Id = "ORTH-001", Category = "Orthographe", Mode = CorrectionMode.Corriger, Status = TestOutcomeStatus.Reussi, DurationMs = 512, Input = "recu", ExpectedOutput = "reçu", ActualOutput = "reçu", Reason = "OK" }
+                ]
+            };
+            TestRunnerService.ComputeAggregates(report);
+
+            string jsonPath = Path.Combine(tempDir, "rapport.json");
+            string csvPath = Path.Combine(tempDir, "rapport.csv");
+            TestReportExporter.ExportJson(report, jsonPath);
+            TestReportExporter.ExportCsv(report, csvPath);
+
+            AssertTrue(File.Exists(jsonPath) && File.ReadAllText(jsonPath).Contains("ORTH-001"), "JSON invalide.");
+            AssertTrue(File.Exists(csvPath) && File.ReadAllText(csvPath).Contains("ORTH-001"), "CSV invalide.");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    private static async Task RunFullBenchmarkAsync(string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var cases = TestCaseRepository.LoadAll();
+        using var ollama = new OllamaService();
+        var runner = new TestRunnerService(ollama);
+        var settings = new AppSettings();
+
+        var availability = await ollama.CheckAvailabilityAsync(settings);
+        Console.WriteLine($"Ollama : {availability.State} — {availability.Message.Replace("\n", " ")}");
+        if (availability.State != OllamaConnectionState.Pret)
+        {
+            return;
+        }
+
+        Console.WriteLine($"Lancement de la campagne complète : {cases.Count} cas de test...");
+        var progress = new Progress<(int Completed, int Total, TestCaseResult LastResult)>(u =>
+        {
+            if (u.Completed % 15 == 0 || u.Completed == u.Total)
+            {
+                Console.WriteLine($"Progression : {u.Completed}/{u.Total} ({u.LastResult.Id} -> {u.LastResult.StatusLabel})");
+            }
+        });
+
+        var report = await runner.RunAsync(cases, settings, "Tous", progress);
+
+        string jsonPath = Path.Combine(outputDir, "rapport_exemple.json");
+        string csvPath = Path.Combine(outputDir, "rapport_exemple.csv");
+        TestReportExporter.ExportJson(report, jsonPath);
+        TestReportExporter.ExportCsv(report, csvPath);
+
+        Console.WriteLine();
+        Console.WriteLine("=== RÉSUMÉ CAMPAGNE COMPLÈTE ===");
+        Console.WriteLine($"Modèle        : {report.ModelName} ({report.ModelVersionOrDigest})");
+        Console.WriteLine($"Total         : {report.Summary.TotalCount}");
+        Console.WriteLine($"Exécutés      : {report.Summary.ExecutedCount}");
+        Console.WriteLine($"Réussis       : {report.Summary.PassedCount}");
+        Console.WriteLine($"Échoués       : {report.Summary.FailedCount}");
+        Console.WriteLine($"À vérifier    : {report.Summary.ManualReviewCount}");
+        Console.WriteLine($"Taux réussite : {report.Summary.SuccessRatePercent:F1} %");
+        Console.WriteLine($"Durée totale  : {report.Summary.TotalDurationMs / 1000.0:F1} s");
+        Console.WriteLine($"Temps moyen   : {report.Summary.AverageResponseMs / 1000.0:F2} s");
+        Console.WriteLine();
+        Console.WriteLine("Par catégorie :");
+        foreach (var cat in report.ByCategory)
+        {
+            Console.WriteLine($"- {cat.Category,-26} : {cat.Passed}/{cat.Total} réussis, {cat.Failed} échoués, {cat.ManualReview} à vérifier ({cat.SuccessRatePercent:F1} %)");
+        }
+        Console.WriteLine();
+        Console.WriteLine($"Rapport JSON : {jsonPath}");
+        Console.WriteLine($"Rapport CSV  : {csvPath}");
     }
 
     private sealed class StubHttpMessageHandler : HttpMessageHandler
@@ -562,21 +1005,36 @@ internal static class Program
                 using var ollama = new OllamaService();
                 var settingsSvc = new SettingsService(Path.Combine(outputDir, "_tmp_settings.json"));
                 var historySvc = new HistoryService(Path.Combine(outputDir, "_tmp_history.json"));
+                string tempLearningPath = Path.Combine(outputDir, "_tmp_learning.db");
+                if (File.Exists(tempLearningPath)) File.Delete(tempLearningPath);
+                var learningSvc = new LearningDatabaseService(tempLearningPath);
+
+                learningSvc.SaveValidatedExample(
+                    CorrectionMode.Corriger,
+                    "Bonjour, nous avons recu votre documents et nous allons faire le necessaire.",
+                    "Bonjour, nous avons reçu vos documents et nous allons faire le nécessaire.");
+                learningSvc.SaveValidatedExample(
+                    CorrectionMode.Professionnel,
+                    "bonjour, on a recu vos papier, on va regarder et on vous repond",
+                    "Bonjour,\n\nNous avons bien reçu vos documents.\nNous allons les examiner et vous apporter une réponse.\n\nCordialement.");
 
                 using var vm = new CorrecteurFRJocelyn.ViewModels.MainViewModel(
                     ollama,
                     settingsSvc,
                     historySvc,
+                    learningSvc,
                     SetTheme,
                     _ => false,
                     _ => null,
                     (_, _) => { },
                     (_, _) => { },
+                    _ => { },
+                    _ => { },
                     _ => { });
 
                 vm.OriginalText = "Bonjour, nous avons recu votre documents\r\net nous allons faire le necessaire.";
                 vm.CorrectedText = "Bonjour, nous avons reçu vos documents\r\net nous allons faire le nécessaire.";
-                vm.StatusMessage = "Corriger terminé avec succès.";
+                vm.StatusMessage = "Corriger terminé (1 exemple mémorisé réutilisé).";
                 vm.DurationText = "Durée : 0,68 s";
 
                 var mainWin = new CorrecteurFRJocelyn.Views.MainWindow(vm);
@@ -587,13 +1045,36 @@ internal static class Program
                 SetTheme(AppTheme.Sombre);
                 SaveVisual(mainWin, Path.Combine(outputDir, "theme-sombre.png"), 1260, 780);
 
-                // Paramètres en thème sombre
-                var settingsVm = new CorrecteurFRJocelyn.ViewModels.SettingsViewModel(new AppSettings { Theme = AppTheme.Sombre });
-                var settingsWin = new CorrecteurFRJocelyn.Views.SettingsWindow(settingsVm);
-                SaveVisual(settingsWin, Path.Combine(outputDir, "parametres-sombre.png"), 540, 610);
+                // Tableau de bord Tests IA (clair et sombre) avec un rapport chargé si présent
+                string tempReportsDir = Path.Combine(outputDir, "_tmp_reports");
+                var testHistSvc = new TestHistoryService(tempReportsDir);
+                using var dashVm = new CorrecteurFRJocelyn.ViewModels.TestsDashboardViewModel(
+                    ollama,
+                    new AppSettings(),
+                    testHistSvc,
+                    (_, _) => null);
+
+                string sampleJson = Path.Combine(Directory.GetParent(outputDir)?.FullName ?? outputDir, "reports", "rapport_exemple.json");
+                if (File.Exists(sampleJson))
+                {
+                    var sampleReport = System.Text.Json.JsonSerializer.Deserialize<TestRunReport>(
+                        File.ReadAllText(sampleJson),
+                        new System.Text.Json.JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true,
+                            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+                        });
+                    if (sampleReport is not null)
+                    {
+                        dashVm.LoadReport(sampleReport);
+                    }
+                }
+
+                var dashWin = new CorrecteurFRJocelyn.Views.TestsDashboardWindow(dashVm);
+                SaveVisual(dashWin, Path.Combine(outputDir, "tests-ia-sombre.png"), 1180, 760);
 
                 SetTheme(AppTheme.Clair);
-                SaveVisual(settingsWin, Path.Combine(outputDir, "parametres-clair.png"), 540, 610);
+                SaveVisual(dashWin, Path.Combine(outputDir, "tests-ia-clair.png"), 1180, 760);
             }
             catch (Exception ex)
             {

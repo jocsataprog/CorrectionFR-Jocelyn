@@ -108,6 +108,34 @@
                         </StackPanel>
                     </Button>
 
+                    <Button Command="{Binding OpenTestsDashboardCommand}"
+                            Style="{StaticResource HeaderButtonStyle}"
+                            Margin="0,2,8,2"
+                            ToolTip="Ouvrir le tableau de bord de la batterie de tests IA">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconTests}"
+                                  Fill="{DynamicResource AccentBrush}"
+                                  Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0" />
+                            <TextBlock Text="Tests IA" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Command="{Binding OpenLearningCommand}"
+                            Style="{StaticResource HeaderButtonStyle}"
+                            Margin="0,2,8,2"
+                            ToolTip="Consulter, modifier ou supprimer les corrections mémorisées (SQLite local)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconLearning}"
+                                  Fill="{DynamicResource SecondaryAccentBrush}"
+                                  Width="15" Height="15"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0" />
+                            <TextBlock Text="Apprentissage" />
+                        </StackPanel>
+                    </Button>
+
                     <Button Command="{Binding OpenHistoryCommand}"
                             Style="{StaticResource HeaderButtonStyle}"
                             Margin="0,2,8,2"
@@ -360,23 +388,41 @@
                             BorderBrush="{DynamicResource BorderBrushSubtle}"
                             BorderThickness="1">
                         <TextBox x:Name="CorrectedTextBox"
-                                 Text="{Binding CorrectedText, Mode=OneWay}"
-                                 IsReadOnly="True"
+                                 Text="{Binding CorrectedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 IsReadOnly="False"
                                  FontSize="{Binding EditorFontSize}"
                                  Style="{StaticResource EditorTextBoxStyle}" />
                     </Border>
 
                     <Border Grid.Row="3"
-                            Padding="18,4,18,11">
+                            Padding="18,4,14,10">
                         <Grid>
-                            <TextBlock Text="{Binding CorrectedStats}"
-                                       FontSize="11.5"
-                                       FontWeight="Medium"
-                                       Foreground="{DynamicResource TextMutedBrush}" />
-                            <TextBlock Text="{Binding LastModeLabel}"
-                                       FontSize="11.5"
-                                       Foreground="{DynamicResource TextMutedBrush}"
-                                       HorizontalAlignment="Right" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CorrectedStats}"
+                                           FontSize="11.5"
+                                           FontWeight="Medium"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text=" • "
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding LastModeLabel}"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+
+                            <Button Command="{Binding ValidateAndSaveCommand}"
+                                    Style="{StaticResource CardActionButtonStyle}"
+                                    HorizontalAlignment="Right"
+                                    ToolTip="Enregistrer cette paire original/résultat dans la base locale SQLite pour ce mode">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconSaveCheck}"
+                                          Fill="{DynamicResource SecondaryAccentBrush}"
+                                          Width="13" Height="13"
+                                          Stretch="Uniform"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="Valider et mémoriser" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
                         </Grid>
                     </Border>
                 </Grid>

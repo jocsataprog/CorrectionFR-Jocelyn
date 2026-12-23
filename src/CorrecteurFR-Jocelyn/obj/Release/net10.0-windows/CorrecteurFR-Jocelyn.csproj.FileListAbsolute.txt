@@ -32,3 +32,7 @@ D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\CorrecteurFR-Jocelyn.genruntimeconfig.cache
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\ref\CorrecteurFR-Jocelyn.dll
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\CorrecteurFR-Jocelyn.sourcelink.json
+D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\Views\LearningWindow.baml
+D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\Views\LearningWindow.g.cs
+D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\Views\TestsDashboardWindow.baml
+D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\Views\TestsDashboardWindow.g.cs

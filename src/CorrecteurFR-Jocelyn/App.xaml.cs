@@ -18,6 +18,7 @@ public partial class App : Application
         _ollamaService = new OllamaService();
         var settingsService = new SettingsService();
         var historyService = new HistoryService();
+        var learningService = new LearningDatabaseService();
 
         MainWindow? mainWindow = null;
 
@@ -25,6 +26,7 @@ public partial class App : Application
             _ollamaService,
             settingsService,
             historyService,
+            learningService,
             ApplyTheme,
             confirmAction: message =>
                 MessageBox.Show(
@@ -62,6 +64,47 @@ public partial class App : Application
                 {
                     onSelect(window.ChosenEntry);
                 }
+            },
+            openLearningDialog: service =>
+            {
+                LearningWindow? learningWin = null;
+                var vm = new LearningViewModel(
+                    service,
+                    message => MessageBox.Show(
+                        (Window?)learningWin ?? mainWindow,
+                        message,
+                        "Confirmation",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question,
+                        MessageBoxResult.No) == MessageBoxResult.Yes);
+                learningWin = new LearningWindow(vm)
+                {
+                    Owner = mainWindow
+                };
+                learningWin.ShowDialog();
+            },
+            openTestsDashboard: currentSettings =>
+            {
+                var historySvc = new TestHistoryService();
+                using var vm = new TestsDashboardViewModel(
+                    _ollamaService,
+                    currentSettings,
+                    historySvc,
+                    pickSavePath: (defaultName, filter) =>
+                    {
+                        var dialog = new Microsoft.Win32.SaveFileDialog
+                        {
+                            FileName = defaultName,
+                            Filter = filter,
+                            Title = "Exporter le rapport de tests"
+                        };
+                        return dialog.ShowDialog(mainWindow) == true ? dialog.FileName : null;
+                    });
+                var window = new TestsDashboardWindow(vm)
+                {
+                    Owner = mainWindow
+                };
+                window.ShowDialog();
             },
             copyToClipboard: text => Clipboard.SetText(text));
 

@@ -78,7 +78,8 @@ public sealed class OllamaService : IOllamaService, IDisposable
         string text,
         CorrectionMode mode,
         AppSettings settings,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<LearningExample>? relevantExamples = null)
     {
         string baseUrl = NormalizeBaseUrl(settings.OllamaServerUrl);
         string targetModel = settings.ModelName.Trim();
@@ -86,7 +87,7 @@ public sealed class OllamaService : IOllamaService, IDisposable
         var requestPayload = new OllamaChatRequest
         {
             Model = targetModel,
-            Messages = PromptBuilder.BuildMessages(text, mode),
+            Messages = PromptBuilder.BuildMessages(text, mode, relevantExamples),
             Stream = false,
             Think = false,
             KeepAlive = "10m",
