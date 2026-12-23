@@ -342,12 +342,24 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
                 _learningService.IncrementUsage(relevantExamples.Select(e => e.Id));
             }
 
+            // Vérification déterministe de préservation des informations sensibles (sans modification automatique)
+            var entityReport = SensitiveEntityGuard.Inspect(sourceText, result.Text);
+
             CorrectedText = result.Text;
             OllamaStatus = OllamaStatus.Ready(_settings.ModelName);
             DurationText = $"Durée : {result.Elapsed.TotalSeconds:F2} s";
-            StatusMessage = relevantExamples.Count > 0
-                ? $"{mode.ToDisplayName()} terminé ({relevantExamples.Count} exemple{(relevantExamples.Count > 1 ? "s" : "")} mémorisé{(relevantExamples.Count > 1 ? "s" : "")} réutilisé{(relevantExamples.Count > 1 ? "s" : "")})."
-                : $"{mode.ToDisplayName()} terminé avec succès.";
+
+            if (entityReport.HasIssues)
+            {
+                ErrorBannerMessage = $"Alerte : information sensible potentiellement modifiée — {entityReport.Summary}. Le texte original est préservé à gauche.";
+                StatusMessage = "Vérification manuelle recommandée (information sensible modifiée).";
+            }
+            else
+            {
+                StatusMessage = relevantExamples.Count > 0
+                    ? $"{mode.ToDisplayName()} terminé ({relevantExamples.Count} exemple{(relevantExamples.Count > 1 ? "s" : "")} mémorisé{(relevantExamples.Count > 1 ? "s" : "")} réutilisé{(relevantExamples.Count > 1 ? "s" : "")})."
+                    : $"{mode.ToDisplayName()} terminé avec succès.";
+            }
 
             if (_settings.HistoryEnabled)
             {

@@ -57,6 +57,15 @@ public static partial class TestEvaluator
             return result;
         }
 
+        // 2b. Vérification déterministe indépendante de conservation des informations sensibles
+        var entityReport = SensitiveEntityGuard.Inspect(testCase.Input, actualOutput);
+        if (entityReport.HasIssues)
+        {
+            result.Status = TestOutcomeStatus.Echoue;
+            result.Reason = $"Information sensible altérée : {entityReport.Summary}.";
+            return result;
+        }
+
         // 3. Évaluation spécifique au mode
         if (testCase.Mode == CorrectionMode.Corriger)
         {

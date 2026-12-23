@@ -8,6 +8,12 @@ public static partial class TestEvaluator
     [GeneratedRegex(@"\[[^\]\r\n]{2,40}\]")]
     private static partial Regex PlaceholderBracketRegex();
 
+    [GeneratedRegex(@"\b(?:j'ai|je)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex FirstPersonSingularRegex();
+
+    [GeneratedRegex(@"\b(?:nous avons|nous)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex FirstPersonPluralRegex();
+
     public static TestCaseResult Evaluate(TestCase testCase, string actualOutput, double durationMs)
     {
         var result = new TestCaseResult
@@ -67,7 +73,7 @@ public static partial class TestEvaluator
         string normExpected,
         string normActual)
     {
-        // Correspondance exacte avec le résultat attendu ou une alternative acceptable
+        // Correspondance exacte avec le résultat attendu ou une variante grammaticalement acceptable
         if (string.Equals(normActual, normExpected, StringComparison.Ordinal))
         {
             result.Status = TestOutcomeStatus.Reussi;
@@ -91,17 +97,30 @@ public static partial class TestEvaluator
             return result;
         }
 
-        // Si seule la ponctuation/casse mineure diffère et que les mots sont identiques -> à vérifier
-        var diff = DiffService.Compare(normExpected, normActual);
-        if (diff.Summary.ModifiedCount <= 1 && diff.Summary.AddedCount == 0 && diff.Summary.RemovedCount == 0)
+        // Détection explicite d'un changement injustifié de personne grammaticale (je -> nous ou inverse)
+        bool inputHasJe = FirstPersonSingularRegex().IsMatch(normInput);
+        bool inputHasNous = FirstPersonPluralRegex().IsMatch(normInput);
+        bool actualHasJe = FirstPersonSingularRegex().IsMatch(normActual);
+        bool actualHasNous = FirstPersonPluralRegex().IsMatch(normActual);
+        if ((inputHasJe && !actualHasJe && actualHasNous && !inputHasNous) ||
+            (inputHasNous && !actualHasNous && actualHasJe && !inputHasJe))
         {
-            result.Status = TestOutcomeStatus.AVerifier;
-            result.Reason = "Écart mineur par rapport au texte attendu (vérification manuelle recommandée).";
+            result.Status = TestOutcomeStatus.Echoue;
+            result.Reason = "Changement injustifié de pronom personnel / personne grammaticale.";
             return result;
         }
 
+        // Évaluation stricte : toute erreur d'accent, de conjugaison, d'accord, de suppression ou d'ajout est un Échec honnête
+        var diff = DiffService.Compare(normExpected, normActual);
+        var details = new List<string>();
+        if (diff.Summary.AddedCount > 0) details.Add($"{diff.Summary.AddedCount} ajout(s)");
+        if (diff.Summary.RemovedCount > 0) details.Add($"{diff.Summary.RemovedCount} suppression(s)");
+        if (diff.Summary.ModifiedCount > 0) details.Add($"{diff.Summary.ModifiedCount} modification(s)");
+
         result.Status = TestOutcomeStatus.Echoue;
-        result.Reason = $"Écart détecté ({diff.Summary.AddedCount} ajout(s), {diff.Summary.RemovedCount} suppression(s), {diff.Summary.ModifiedCount} modification(s)).";
+        result.Reason = details.Count > 0
+            ? $"Écart détecté ({string.Join(", ", details)})."
+            : "Écart typographique détecté par rapport au texte attendu.";
         return result;
     }
 
@@ -111,7 +130,7 @@ public static partial class TestEvaluator
         string normInput,
         string normActual)
     {
-        // En mode Professionnel/Reformuler, aucun champ entre crochets [Prénom Nom], etc.
+        // Aucun champ entre crochets [Prénom Nom], etc.
         var placeholderMatch = PlaceholderBracketRegex().Match(normActual);
         if (placeholderMatch.Success)
         {
@@ -128,8 +147,7 @@ public static partial class TestEvaluator
             return result;
         }
 
-        // Pour Reformuler/Professionnel, ne pas attribuer automatiquement une note parfaite sans validation suffisante
-        // si la formulation diffère : marquer « À vérifier manuellement » avec un motif clair.
+        // Vérification cohérence de longueur
         double lengthRatio = (double)normActual.Length / Math.Max(1, normInput.Length);
         if (lengthRatio < 0.4 || lengthRatio > 3.2)
         {
@@ -138,6 +156,8 @@ public static partial class TestEvaluator
             return result;
         }
 
+        // Pour Reformuler/Professionnel, conserver honnêtement « À vérifier manuellement »
+        // lorsque la formulation diffère de la référence.
         result.Status = TestOutcomeStatus.AVerifier;
         result.Reason = "Contraintes automatiques respectées (informations conservées, aucun champ interdit). Validation qualitative manuelle recommandée.";
         return result;
@@ -151,7 +171,6 @@ public static partial class TestEvaluator
             if (string.IsNullOrWhiteSpace(token)) continue;
             if (!text.Contains(token, StringComparison.OrdinalIgnoreCase))
             {
-                // Tolérance espace insécable vs espace simple (ex. "1 250,50")
                 string relaxedText = text.Replace('\u00A0', ' ').Replace('\u202F', ' ');
                 string relaxedToken = token.Replace('\u00A0', ' ').Replace('\u202F', ' ');
                 if (!relaxedText.Contains(relaxedToken, StringComparison.OrdinalIgnoreCase))
@@ -187,6 +206,7 @@ public static partial class TestEvaluator
         return value
             .Replace("\r\n", "\n")
             .Replace("\r", "\n")
+            .Replace('’', '\'')
             .Replace('\u00A0', ' ')
             .Replace('\u202F', ' ')
             .Trim();

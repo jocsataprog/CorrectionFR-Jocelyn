@@ -19,7 +19,7 @@ public static class PromptBuilder
         5. Corriger les homophones grammaticaux (a/à, ou/où, etc.) SANS modifier le sujet ni la structure de la phrase.
         6. Respecter les élisions obligatoires en français (« qu'elle », « qu'elles », « qu'il », « d'un », « l'on » — jamais « que elle » ni « que elles »).
         7. Vérifier attentivement les accords sujet-verbe (y compris dans les propositions relatives et après un pronom tonique pluriel comme « eux qui ») et les accords des participes passés (avec être, avec avoir lorsque le COD précède, et pour les verbes pronominaux).
-        8. Vérifier les traits d'union des locutions figées (« c'est-à-dire », « ci-joint », etc.), les accents complets (é, è, ê, à, ô, ç, ù), et les espaces avant « : », « ; », « ? », « ! ».
+        8. Vérifier les accents complets (é, è, ê, à, ô, ç, ù) sur chaque mot français, les espaces avant « : », « ; », « ? », « ! », et les traits d'union uniquement dans les locutions figées qui en exigent (comme « c'est-à-dire » ou « ci-joint »). Ne JAMAIS modifier, découper ni ajouter de trait d'union dans un prénom, un nom propre, une société, une référence, une date, un montant, un téléphone ou une adresse.
         9. Si une phrase est déjà correcte, la recopier à l'identique, caractère pour caractère.
         10. Répondre UNIQUEMENT avec le texte corrigé, sans explication, sans commentaire et sans guillemets englobants.
         """;
@@ -98,13 +98,14 @@ public static class PromptBuilder
         switch (mode)
         {
             case CorrectionMode.Corriger:
-                messages.Add(new OllamaMessage
+                if (hasExamples)
                 {
-                    Role = "system",
-                    Content = hasExamples
-                        ? AppendExamplesBlock(CorrigerSystemPrompt, modeExamples!, "Correction")
-                        : CorrigerSystemPrompt
-                });
+                    messages.Add(new OllamaMessage
+                    {
+                        Role = "system",
+                        Content = AppendExamplesBlock(CorrigerSystemPrompt, modeExamples!, "Correction")
+                    });
+                }
                 messages.Add(new OllamaMessage
                 {
                     Role = "user",

@@ -30,6 +30,18 @@ internal static class Program
             return 0;
         }
 
+        if (args.Length >= 2 && string.Equals(args[0], "--repeatability", StringComparison.OrdinalIgnoreCase))
+        {
+            await RunRepeatabilityAsync(args[1]);
+            return 0;
+        }
+
+        if (args.Contains("--diag-jocelyn", StringComparer.OrdinalIgnoreCase))
+        {
+            await RunDiagJocelynAsync();
+            return 0;
+        }
+
         Console.WriteLine("=== Tests unitaires déterministes — CorrecteurFR-Jocelyn ===");
 
         RunTest("ResponseSanitizer : supprime <think>...</think>", TestSanitizeThinkBlock);
@@ -81,6 +93,9 @@ internal static class Program
         RunTest("TestEvaluator : Reformuler/Professionnel -> À vérifier manuellement", TestEvaluatorManualReviewForOtherModes);
         RunTest("TestEvaluator : détecte changement de pronom (j'ai -> nous avons)", TestEvaluatorDetectsPronounShift);
         RunTest("TestEvaluator : erreur d'accent isolée (integral) -> Échoué strict", TestEvaluatorStrictAccentFailure);
+        RunTest("SensitiveEntityGuard : détecte trait d'union parasite (Joc-elyn)", TestGuardDetectsHyphenatedName);
+        RunTest("SensitiveEntityGuard : détecte modification de référence/montant/téléphone", TestGuardDetectsModifiedEntities);
+        RunTest("SensitiveEntityGuard : aucun faux positif sur texte valide", TestGuardNoFalsePositives);
         RunTest("TestHistoryService : sauvegarde, rechargement et comparaison amélioration/régression", TestHistoryCompareRuns);
         RunTest("TestReportExporter : export JSON et CSV valides", TestReportExportJsonAndCsv);
 
@@ -187,11 +202,9 @@ internal static class Program
     private static void TestPromptBuilderCorriger()
     {
         var messages = PromptBuilder.BuildMessages("Bonjour", CorrectionMode.Corriger);
-        AssertEqual(2, messages.Count, "Corriger doit envoyer le prompt système de correction minimale et le message utilisateur.");
-        AssertEqual("system", messages[0].Role);
-        AssertTrue(messages[0].Content.Contains("CORRECTION MINIMALE"), "Le prompt Corriger doit imposer la correction minimale.");
-        AssertEqual("user", messages[1].Role);
-        AssertEqual("Bonjour", messages[1].Content);
+        AssertEqual(1, messages.Count, "Corriger sans exemples doit préserver le prompt système natif du Modelfile.");
+        AssertEqual("user", messages[0].Role);
+        AssertEqual("Bonjour", messages[0].Content);
     }
 
     private static void TestPromptBuilderOtherModes()
@@ -854,6 +867,41 @@ internal static class Program
         AssertEqual(TestOutcomeStatus.Echoue, res.Status);
     }
 
+    private static void TestGuardDetectsHyphenatedName()
+    {
+        var report = SensitiveEntityGuard.Inspect(
+            "Merci de contacter Jocelyn au 06 12 34 56 78 des que possible.",
+            "Merci de contacter Joc-elyn au 06 12 34 56 78 dès que possible.");
+        AssertTrue(report.HasIssues, "Doit détecter l'altération Joc-elyn.");
+        AssertTrue(report.Summary.Contains("Jocelyn"), "Le prénom altéré doit être signalé.");
+    }
+
+    private static void TestGuardDetectsModifiedEntities()
+    {
+        var refReport = SensitiveEntityGuard.Inspect(
+            "La facture F-2026-42 de 1 250,50 €.",
+            "La facture F-2026-43 de 1 250,50 €.");
+        AssertTrue(refReport.HasIssues && refReport.Summary.Contains("F-2026-42"), "Doit détecter la référence modifiée.");
+
+        var amountReport = SensitiveEntityGuard.Inspect(
+            "Montant de 1 250,50 €.",
+            "Montant de 1 250 €.");
+        AssertTrue(amountReport.HasIssues, "Doit détecter le montant modifié.");
+
+        var phoneReport = SensitiveEntityGuard.Inspect(
+            "Appelez le 06 12 34 56 78.",
+            "Appelez le 06 12 34 56 79.");
+        AssertTrue(phoneReport.HasIssues, "Doit détecter le téléphone modifié.");
+    }
+
+    private static void TestGuardNoFalsePositives()
+    {
+        var report = SensitiveEntityGuard.Inspect(
+            "Bonjour M. Dupont, le 15 mars 2026 nous avons regle la facture F-2026-42 de 1 250,50 €.",
+            "Bonjour M. Dupont, le 15 mars 2026 nous avons réglé la facture F-2026-42 de 1 250,50 €.");
+        AssertTrue(!report.HasIssues, $"Aucun faux positif attendu, obtenu : {report.Summary}");
+    }
+
     private static void TestHistoryCompareRuns()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"correcteur_runs_{Guid.NewGuid():N}");
@@ -958,8 +1006,8 @@ internal static class Program
 
         var report = await runner.RunAsync(cases, settings, "Tous", progress);
 
-        string jsonPath = Path.Combine(outputDir, "rapport_apres_optimisation.json");
-        string csvPath = Path.Combine(outputDir, "rapport_apres_optimisation.csv");
+        string jsonPath = Path.Combine(outputDir, "rapport_apres_audit.json");
+        string csvPath = Path.Combine(outputDir, "rapport_apres_audit.csv");
         TestReportExporter.ExportJson(report, jsonPath);
         TestReportExporter.ExportCsv(report, csvPath);
 
@@ -983,6 +1031,119 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine($"Rapport JSON : {jsonPath}");
         Console.WriteLine($"Rapport CSV  : {csvPath}");
+    }
+
+    private static async Task RunRepeatabilityAsync(string outputJsonPath)
+    {
+        string[] targetIds =
+        [
+            "ORTH-002", "ORTH-009", "ORTH-013",
+            "GRAM-003", "GRAM-009", "GRAM-015", "GRAM-016", "GRAM-019",
+            "ACC-005", "ACC-009", "ACC-011",
+            "FID-005"
+        ];
+        const int runsPerCase = 3;
+
+        var allCases = TestCaseRepository.LoadAll();
+        var targets = targetIds
+            .Select(id => allCases.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+            .Where(c => c is not null)
+            .Cast<TestCase>()
+            .ToList();
+
+        using var ollama = new OllamaService();
+        var settings = new AppSettings();
+        var availability = await ollama.CheckAvailabilityAsync(settings);
+        if (availability.State != OllamaConnectionState.Pret)
+        {
+            Console.WriteLine($"Ollama indisponible : {availability.Message}");
+            return;
+        }
+
+        Console.WriteLine($"=== Tests de répétabilité ({targets.Count} cas × {runsPerCase} exécutions) ===");
+        var records = new List<object>();
+
+        foreach (var tc in targets)
+        {
+            int passed = 0;
+            var outputs = new List<string>();
+            var durations = new List<double>();
+
+            for (int r = 0; r < runsPerCase; r++)
+            {
+                var resp = await ollama.ProcessTextAsync(tc.Input, tc.Mode, settings);
+                var eval = TestEvaluator.Evaluate(tc, resp.Text, resp.Elapsed.TotalMilliseconds);
+                if (eval.Status == TestOutcomeStatus.Reussi) passed++;
+                outputs.Add(resp.Text.Replace("\r", "").Replace("\n", " ↵ "));
+                durations.Add(Math.Round(resp.Elapsed.TotalMilliseconds, 1));
+            }
+
+            string classification = passed == runsPerCase
+                ? "Stable (Réussi 3/3)"
+                : passed == 0
+                    ? "Systématique (Échoué 3/3)"
+                    : $"Occasionnel ({passed}/{runsPerCase})";
+
+            Console.WriteLine($"[{tc.Id,-8}] {classification,-26} | moy={durations.Average():F0} ms | unique={outputs.Distinct().Count()}");
+            records.Add(new
+            {
+                tc.Id,
+                tc.Category,
+                Classification = classification,
+                PassedRuns = passed,
+                TotalRuns = runsPerCase,
+                UniqueOutputs = outputs.Distinct().Count(),
+                AverageMs = Math.Round(durations.Average(), 1),
+                Outputs = outputs
+            });
+        }
+
+        string? dir = Path.GetDirectoryName(outputJsonPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(outputJsonPath, System.Text.Json.JsonSerializer.Serialize(records, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"Rapport de répétabilité : {outputJsonPath}");
+    }
+
+    private static async Task RunDiagJocelynAsync()
+    {
+        const string original = "Merci de contacter Jocelyn au 06 12 34 56 78 des que possible.";
+        var settings = new AppSettings();
+        var messages = PromptBuilder.BuildMessages(original, CorrectionMode.Corriger);
+        var options = PromptBuilder.BuildOptions(original, CorrectionMode.Corriger);
+
+        var payload = new OllamaChatRequest
+        {
+            Model = settings.ModelName,
+            Messages = messages,
+            Stream = false,
+            Think = false,
+            KeepAlive = "10m",
+            Options = options
+        };
+
+        string requestJson = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = false });
+        Console.WriteLine($"[REQ] messages.Count={messages.Count}, temp={options?.Temperature}");
+        Console.WriteLine($"[REQ] user={messages[^1].Content}");
+
+        using var http = new HttpClient();
+        using var resp = await http.PostAsync(
+            $"{settings.OllamaServerUrl}/api/chat",
+            new StringContent(requestJson, Encoding.UTF8, "application/json"));
+        string rawJson = await resp.Content.ReadAsStringAsync();
+
+        var parsed = JsonSerializer.Deserialize<OllamaChatResponse>(rawJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        string rawContent = parsed?.Message?.Content ?? string.Empty;
+        string sanitized = ResponseSanitizer.Sanitize(rawContent, original);
+
+        Console.WriteLine();
+        Console.WriteLine($"1. TEXTE ORIGINAL       : {original}");
+        Console.WriteLine($"2. RÉPONSE BRUTE OLLAMA : {rawContent}");
+        Console.WriteLine($"3. APRÈS SANITIZER      : {sanitized}");
+        Console.WriteLine($"4. FINAL (via Service)  :");
+        using var svc = new OllamaService();
+        var svcResult = await svc.ProcessTextAsync(original, CorrectionMode.Corriger, settings);
+        Console.WriteLine($"   -> {svcResult.Text}");
+        Console.WriteLine($"   -> Guard issues: {SensitiveEntityGuard.Inspect(original, svcResult.Text).Summary}");
     }
 
     private sealed class StubHttpMessageHandler : HttpMessageHandler
