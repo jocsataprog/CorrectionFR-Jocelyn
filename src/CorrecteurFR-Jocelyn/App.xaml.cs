@@ -86,6 +86,7 @@ public partial class App : Application
             openTestsDashboard: currentSettings =>
             {
                 var historySvc = new TestHistoryService();
+                TestsDashboardWindow? dashWin = null;
                 using var vm = new TestsDashboardViewModel(
                     _ollamaService,
                     currentSettings,
@@ -98,13 +99,21 @@ public partial class App : Application
                             Filter = filter,
                             Title = "Exporter le rapport de tests"
                         };
-                        return dialog.ShowDialog(mainWindow) == true ? dialog.FileName : null;
+                        return dialog.ShowDialog((Window?)dashWin ?? mainWindow) == true ? dialog.FileName : null;
+                    },
+                    openDiagnostic: result =>
+                    {
+                        var diagWin = new TestDiagnosticWindow(result)
+                        {
+                            Owner = (Window?)dashWin ?? mainWindow
+                        };
+                        diagWin.ShowDialog();
                     });
-                var window = new TestsDashboardWindow(vm)
+                dashWin = new TestsDashboardWindow(vm)
                 {
                     Owner = mainWindow
                 };
-                window.ShowDialog();
+                dashWin.ShowDialog();
             },
             copyToClipboard: text => Clipboard.SetText(text));
 

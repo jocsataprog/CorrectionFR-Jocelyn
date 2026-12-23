@@ -241,8 +241,18 @@
                                            Visibility="{Binding HasSelectedResult, Converter={StaticResource InverseBoolToVisibility}}" />
 
                                 <StackPanel Visibility="{Binding HasSelectedResult, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock Text="{Binding SelectedResult.Id}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
-                                    <TextBlock Text="{Binding SelectedResult.Category}" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,8" />
+                                    <Grid Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedResult.Id}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                            <TextBlock Text="{Binding SelectedResult.Category}" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Button Content="Diagnostic"
+                                                Command="{Binding OpenDiagnosticCommand}"
+                                                Style="{StaticResource CardActionButtonStyle}"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                ToolTip="Comparer toutes les étapes techniques de traitement de ce test" />
+                                    </Grid>
 
                                     <Border Background="{DynamicResource SubtleSurfaceBrush}" CornerRadius="7" Padding="10,6" Margin="0,0,0,12">
                                         <TextBlock Text="{Binding SelectedResult.Reason}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />

@@ -47,6 +47,15 @@ public sealed class TestCaseResult
     public string Reason { get; set; } = string.Empty;
     public double DurationMs { get; set; }
 
+    // Données de diagnostic technique (réservées exclusivement aux campagnes de test)
+    public string SystemPromptSent { get; set; } = string.Empty;
+    public string RawOllamaResponse { get; set; } = string.Empty;
+    public string SanitizedResponse { get; set; } = string.Empty;
+    public bool UsedSqliteExamples { get; set; }
+    public int SqliteExamplesCount { get; set; }
+    public List<string> DetectedAnomalies { get; set; } = [];
+    public string DiagnosticSummary { get; set; } = string.Empty;
+
     public string ModeLabel => Mode.ToDisplayName();
     public string StatusLabel => Status.ToDisplayName();
     public string DurationLabel => DurationMs > 0 ? $"{DurationMs / 1000.0:F2} s" : "—";

@@ -36,3 +36,5 @@ D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\Views\LearningWindow.g.cs
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\Views\TestsDashboardWindow.baml
 D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\Views\TestsDashboardWindow.g.cs
+D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\Views\TestDiagnosticWindow.baml
+D:\CorrecteurFR-Jocelyn\Application\src\CorrecteurFR-Jocelyn\obj\Release\net10.0-windows\win-x64\Views\TestDiagnosticWindow.g.cs

@@ -42,6 +42,12 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("--diag-cases", StringComparer.OrdinalIgnoreCase))
+        {
+            await RunDiagCasesAsync();
+            return 0;
+        }
+
         Console.WriteLine("=== Tests unitaires déterministes — CorrecteurFR-Jocelyn ===");
 
         RunTest("ResponseSanitizer : supprime <think>...</think>", TestSanitizeThinkBlock);
@@ -98,6 +104,8 @@ internal static class Program
         RunTest("SensitiveEntityGuard : aucun faux positif sur texte valide", TestGuardNoFalsePositives);
         RunTest("TestHistoryService : sauvegarde, rechargement et comparaison amélioration/régression", TestHistoryCompareRuns);
         RunTest("TestReportExporter : export JSON et CSV valides", TestReportExportJsonAndCsv);
+        RunTest("DiagnosticAnalyzer : détecte écart brut vs sanitized et preuve exacte", TestDiagnosticAnalyzerSanitizerProof);
+        RunTest("DiagnosticAnalyzer : détecte entité sensible, pronom et suppression", TestDiagnosticAnalyzerAnomalies);
 
         Console.WriteLine();
         Console.WriteLine($"Résultat tests unitaires : {_passed} réussi(s), {_failed} échec(s).");
@@ -1006,8 +1014,8 @@ internal static class Program
 
         var report = await runner.RunAsync(cases, settings, "Tous", progress);
 
-        string jsonPath = Path.Combine(outputDir, "rapport_apres_audit.json");
-        string csvPath = Path.Combine(outputDir, "rapport_apres_audit.csv");
+        string jsonPath = Path.Combine(outputDir, "rapport_diagnostic.json");
+        string csvPath = Path.Combine(outputDir, "rapport_diagnostic.csv");
         TestReportExporter.ExportJson(report, jsonPath);
         TestReportExporter.ExportCsv(report, csvPath);
 
@@ -1146,6 +1154,85 @@ internal static class Program
         Console.WriteLine($"   -> Guard issues: {SensitiveEntityGuard.Inspect(original, svcResult.Text).Summary}");
     }
 
+    private static void TestDiagnosticAnalyzerSanitizerProof()
+    {
+        var tc = new TestCase
+        {
+            Id = "DIAG-1", Category = "Orthographe", Mode = CorrectionMode.Corriger,
+            Input = "Bonjour, recu.", ExpectedOutput = "Bonjour, reçu."
+        };
+        var res = TestEvaluator.Evaluate(tc, "Bonjour, reçu.", 300);
+        res.Status = TestOutcomeStatus.Echoue; // simule un écart après sanitizer
+        var report = DiagnosticAnalyzer.Analyze(tc, res, string.Empty, "Bonjour, reçu.", "Bonjour, recu.", "Bonjour, recu.", false);
+        AssertTrue(report.Summary.Contains("ResponseSanitizer"), "Doit prouver que ResponseSanitizer a modifié la réponse brute.");
+        AssertTrue(report.DetectedAnomalies.Any(a => a.Contains("prompt natif du Modelfile")), "Doit signaler l'utilisation du prompt natif.");
+    }
+
+    private static void TestDiagnosticAnalyzerAnomalies()
+    {
+        var tc = new TestCase
+        {
+            Id = "DIAG-2", Category = "Fidélité au sens", Mode = CorrectionMode.Corriger,
+            Input = "Merci de contacter Jocelyn demain.",
+            ExpectedOutput = "Merci de contacter Jocelyn dès demain."
+        };
+        var res = TestEvaluator.Evaluate(tc, "Merci de contacter Joc-elyn.", 400);
+        var report = DiagnosticAnalyzer.Analyze(tc, res, "SYSTEM", "Merci de contacter Joc-elyn.", "Merci de contacter Joc-elyn.", "Merci de contacter Joc-elyn.", true);
+        AssertTrue(report.DetectedAnomalies.Any(a => a.Contains("Jocelyn")), "Doit signaler l'entité sensible altérée.");
+        AssertTrue(report.DetectedAnomalies.Any(a => a.Contains("Suppression") || a.Contains("Écart lexical")), "Doit signaler les mots supprimés ou modifiés.");
+        AssertTrue(report.DetectedAnomalies.Any(a => a.Contains("SQLite")), "Doit signaler l'injection SQLite.");
+    }
+
+    private static async Task RunDiagCasesAsync()
+    {
+        string[] targetIds = ["FID-005", "ORTH-002", "ACC-005", "GRAM-016"];
+        var allCases = TestCaseRepository.LoadAll();
+        var targets = targetIds.Select(id => allCases.First(c => c.Id == id)).ToList();
+
+        string tempDb = NewTempDbPath();
+        try
+        {
+            var learningDb = new LearningDatabaseService(tempDb);
+            foreach (var tc in targets)
+            {
+                learningDb.SaveValidatedExample(tc.Mode, tc.Input, tc.ExpectedOutput);
+            }
+
+            using var ollama = new OllamaService();
+            var settings = new AppSettings();
+
+            Console.WriteLine("=== DIAGNOSTIC COMPARATIF : SANS vs AVEC EXEMPLES SQLITE TEMPORAIRES ===");
+            foreach (var tc in targets)
+            {
+                // 1. SANS SQLite
+                var traceNoSql = await ollama.ProcessTextWithTraceAsync(tc.Input, tc.Mode, settings, relevantExamples: null);
+                var evalNoSql = TestEvaluator.Evaluate(tc, traceNoSql.FinalText, traceNoSql.Elapsed.TotalMilliseconds);
+                evalNoSql.SqliteExamplesCount = 0;
+                var diagNoSql = DiagnosticAnalyzer.Analyze(tc, evalNoSql, traceNoSql.SystemPromptSent, traceNoSql.RawResponse, traceNoSql.SanitizedResponse, traceNoSql.FinalText, false);
+
+                // 2. AVEC SQLite temporaire
+                var matches = learningDb.FindRelevantExamples(tc.Mode, tc.Input, maxResults: 3);
+                var traceSql = await ollama.ProcessTextWithTraceAsync(tc.Input, tc.Mode, settings, relevantExamples: matches);
+                var evalSql = TestEvaluator.Evaluate(tc, traceSql.FinalText, traceSql.Elapsed.TotalMilliseconds);
+                evalSql.SqliteExamplesCount = matches.Count;
+                var diagSql = DiagnosticAnalyzer.Analyze(tc, evalSql, traceSql.SystemPromptSent, traceSql.RawResponse, traceSql.SanitizedResponse, traceSql.FinalText, matches.Count > 0);
+
+                Console.WriteLine();
+                Console.WriteLine($"[{tc.Id}] {tc.Category}");
+                Console.WriteLine($"  Entrée        : {tc.Input}");
+                Console.WriteLine($"  Attendu       : {tc.ExpectedOutput}");
+                Console.WriteLine($"  SANS SQLite   : [{evalNoSql.StatusLabel}] ({traceNoSql.Elapsed.TotalMilliseconds:F0} ms) -> {traceNoSql.FinalText}");
+                Console.WriteLine($"                  Preuve : {diagNoSql.Summary}");
+                Console.WriteLine($"  AVEC SQLite   : [{evalSql.StatusLabel}] ({traceSql.Elapsed.TotalMilliseconds:F0} ms, {matches.Count} ex.) -> {traceSql.FinalText}");
+                Console.WriteLine($"                  Preuve : {diagSql.Summary}");
+            }
+        }
+        finally
+        {
+            if (File.Exists(tempDb)) File.Delete(tempDb);
+        }
+    }
+
     private sealed class StubHttpMessageHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _handler;
@@ -1265,6 +1352,32 @@ internal static class Program
 
                 SetTheme(AppTheme.Clair);
                 SaveVisual(dashWin, Path.Combine(outputDir, "tests-ia-clair.png"), 1180, 760);
+
+                // Fenêtre de diagnostic technique (clair et sombre)
+                var diagSample = dashVm.SelectedResult ?? new TestCaseResult
+                {
+                    Id = "FID-005",
+                    Category = "Fidélité au sens",
+                    Mode = CorrectionMode.Corriger,
+                    Input = "Merci de contacter Jocelyn au 06 12 34 56 78 des que possible.",
+                    ExpectedOutput = "Merci de contacter Jocelyn au 06 12 34 56 78 dès que possible.",
+                    ActualOutput = "Merci de contacter Jocelyn au 06 12 34 56 78 dès que possible.",
+                    RawOllamaResponse = "Merci de contacter Jocelyn au 06 12 34 56 78 dès que possible.",
+                    SanitizedResponse = "Merci de contacter Jocelyn au 06 12 34 56 78 dès que possible.",
+                    Status = TestOutcomeStatus.Reussi,
+                    DurationMs = 540,
+                    DiagnosticSummary = "Test réussi. Aucune anomalie détectée entre le texte attendu et la réponse finale.",
+                    DetectedAnomalies =
+                    [
+                        "[Pipeline] Aucun prompt système de surcharge transmis — prompt natif du Modelfile utilisé.",
+                        "[Étape Sanitizer] Aucune modification introduite par ResponseSanitizer."
+                    ]
+                };
+                var diagWin = new CorrecteurFRJocelyn.Views.TestDiagnosticWindow(diagSample);
+                SaveVisual(diagWin, Path.Combine(outputDir, "diagnostic-clair.png"), 980, 740);
+
+                SetTheme(AppTheme.Sombre);
+                SaveVisual(diagWin, Path.Combine(outputDir, "diagnostic-sombre.png"), 980, 740);
             }
             catch (Exception ex)
             {

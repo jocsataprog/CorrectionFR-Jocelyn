@@ -81,13 +81,28 @@ public sealed class OllamaService : IOllamaService, IDisposable
         CancellationToken cancellationToken = default,
         IReadOnlyList<LearningExample>? relevantExamples = null)
     {
+        var trace = await ProcessTextWithTraceAsync(text, mode, settings, cancellationToken, relevantExamples)
+            .ConfigureAwait(false);
+        return new CorrectionResult(trace.FinalText, trace.Elapsed);
+    }
+
+    public async Task<CorrectionTraceResult> ProcessTextWithTraceAsync(
+        string text,
+        CorrectionMode mode,
+        AppSettings settings,
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<LearningExample>? relevantExamples = null)
+    {
         string baseUrl = NormalizeBaseUrl(settings.OllamaServerUrl);
         string targetModel = settings.ModelName.Trim();
+
+        var messages = PromptBuilder.BuildMessages(text, mode, relevantExamples);
+        string systemPromptSent = messages.FirstOrDefault(m => m.Role == "system")?.Content ?? string.Empty;
 
         var requestPayload = new OllamaChatRequest
         {
             Model = targetModel,
-            Messages = PromptBuilder.BuildMessages(text, mode, relevantExamples),
+            Messages = messages,
             Stream = false,
             Think = false,
             KeepAlive = "10m",
@@ -135,10 +150,11 @@ public sealed class OllamaService : IOllamaService, IDisposable
                 throw new InvalidOperationException($"Erreur Ollama : {chatResponse.Error}");
             }
 
-            string sanitized = ResponseSanitizer.Sanitize(chatResponse?.Message?.Content, text);
+            string rawContent = chatResponse?.Message?.Content ?? string.Empty;
+            string sanitized = ResponseSanitizer.Sanitize(rawContent, text);
             stopwatch.Stop();
 
-            return new CorrectionResult(sanitized, stopwatch.Elapsed);
+            return new CorrectionTraceResult(systemPromptSent, rawContent, sanitized, sanitized, stopwatch.Elapsed);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

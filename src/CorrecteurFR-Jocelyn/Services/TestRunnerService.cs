@@ -56,12 +56,28 @@ public sealed class TestRunnerService
             TestCaseResult evalResult;
             try
             {
-                // Appel indépendant sans injecter la base SQLite de production
-                var response = await _ollamaService
-                    .ProcessTextAsync(testCase.Input, testCase.Mode, settings, cancellationToken, relevantExamples: null)
+                // Appel indépendant avec trace technique (sans injecter la base SQLite de production)
+                var trace = await _ollamaService
+                    .ProcessTextWithTraceAsync(testCase.Input, testCase.Mode, settings, cancellationToken, relevantExamples: null)
                     .ConfigureAwait(false);
 
-                evalResult = TestEvaluator.Evaluate(testCase, response.Text, response.Elapsed.TotalMilliseconds);
+                evalResult = TestEvaluator.Evaluate(testCase, trace.FinalText, trace.Elapsed.TotalMilliseconds);
+                evalResult.SystemPromptSent = trace.SystemPromptSent;
+                evalResult.RawOllamaResponse = trace.RawResponse;
+                evalResult.SanitizedResponse = trace.SanitizedResponse;
+                evalResult.UsedSqliteExamples = false;
+                evalResult.SqliteExamplesCount = 0;
+
+                var diag = DiagnosticAnalyzer.Analyze(
+                    testCase,
+                    evalResult,
+                    trace.SystemPromptSent,
+                    trace.RawResponse,
+                    trace.SanitizedResponse,
+                    trace.FinalText,
+                    usedSqliteExamples: false);
+                evalResult.DetectedAnomalies = diag.DetectedAnomalies;
+                evalResult.DiagnosticSummary = diag.Summary;
             }
             catch (OperationCanceledException)
             {

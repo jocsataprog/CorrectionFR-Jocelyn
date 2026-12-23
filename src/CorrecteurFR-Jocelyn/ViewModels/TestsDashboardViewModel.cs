@@ -16,6 +16,7 @@ public sealed class TestsDashboardViewModel : ViewModelBase, IDisposable
     private readonly TestRunnerService _runnerService;
     private readonly TestHistoryService _historyService;
     private readonly Func<string, string, string?> _pickSavePath;
+    private readonly Action<TestCaseResult>? _openDiagnostic;
     private readonly List<TestCase> _allTestCases;
 
     private CancellationTokenSource? _activeCts;
@@ -36,12 +37,14 @@ public sealed class TestsDashboardViewModel : ViewModelBase, IDisposable
         AppSettings settings,
         TestHistoryService historyService,
         Func<string, string, string?> pickSavePath,
-        IReadOnlyList<TestCase>? testCases = null)
+        IReadOnlyList<TestCase>? testCases = null,
+        Action<TestCaseResult>? openDiagnostic = null)
     {
         _ollamaService = ollamaService;
         _settings = settings;
         _historyService = historyService;
         _pickSavePath = pickSavePath;
+        _openDiagnostic = openDiagnostic;
         _runnerService = new TestRunnerService(_ollamaService);
         _allTestCases = (testCases ?? TestCaseRepository.LoadAll()).ToList();
 
@@ -67,6 +70,13 @@ public sealed class TestsDashboardViewModel : ViewModelBase, IDisposable
         ExportJsonCommand = new RelayCommand(ExportJson, () => _currentReport is not null && !IsRunning);
         ExportCsvCommand = new RelayCommand(ExportCsv, () => _currentReport is not null && !IsRunning);
         CompareRunsCommand = new RelayCommand(CompareSelectedRuns, () => BaselineReport is not null && CompareReport is not null);
+        OpenDiagnosticCommand = new RelayCommand(() =>
+        {
+            if (SelectedResult is not null)
+            {
+                _openDiagnostic?.Invoke(SelectedResult);
+            }
+        }, () => SelectedResult is not null);
 
         LoadHistory();
     }
@@ -142,6 +152,7 @@ public sealed class TestsDashboardViewModel : ViewModelBase, IDisposable
             if (SetProperty(ref _selectedResult, value))
             {
                 OnPropertyChanged(nameof(HasSelectedResult));
+                OpenDiagnosticCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -186,6 +197,7 @@ public sealed class TestsDashboardViewModel : ViewModelBase, IDisposable
     public RelayCommand ExportJsonCommand { get; }
     public RelayCommand ExportCsvCommand { get; }
     public RelayCommand CompareRunsCommand { get; }
+    public RelayCommand OpenDiagnosticCommand { get; }
 
     public void LoadReport(TestRunReport report)
     {
