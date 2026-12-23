@@ -79,6 +79,8 @@ internal static class Program
         RunTest("TestEvaluator : information obligatoire manquante -> Échoué", TestEvaluatorMissingRequiredToken);
         RunTest("TestEvaluator : champ entre crochets interdit -> Échoué", TestEvaluatorRejectsBrackets);
         RunTest("TestEvaluator : Reformuler/Professionnel -> À vérifier manuellement", TestEvaluatorManualReviewForOtherModes);
+        RunTest("TestEvaluator : détecte changement de pronom (j'ai -> nous avons)", TestEvaluatorDetectsPronounShift);
+        RunTest("TestEvaluator : erreur d'accent isolée (integral) -> Échoué strict", TestEvaluatorStrictAccentFailure);
         RunTest("TestHistoryService : sauvegarde, rechargement et comparaison amélioration/régression", TestHistoryCompareRuns);
         RunTest("TestReportExporter : export JSON et CSV valides", TestReportExportJsonAndCsv);
 
@@ -185,9 +187,11 @@ internal static class Program
     private static void TestPromptBuilderCorriger()
     {
         var messages = PromptBuilder.BuildMessages("Bonjour", CorrectionMode.Corriger);
-        AssertEqual(1, messages.Count, "Corriger doit envoyer uniquement le message utilisateur.");
-        AssertEqual("user", messages[0].Role);
-        AssertEqual("Bonjour", messages[0].Content);
+        AssertEqual(2, messages.Count, "Corriger doit envoyer le prompt système de correction minimale et le message utilisateur.");
+        AssertEqual("system", messages[0].Role);
+        AssertTrue(messages[0].Content.Contains("CORRECTION MINIMALE"), "Le prompt Corriger doit imposer la correction minimale.");
+        AssertEqual("user", messages[1].Role);
+        AssertEqual("Bonjour", messages[1].Content);
     }
 
     private static void TestPromptBuilderOtherModes()
@@ -825,6 +829,31 @@ internal static class Program
         AssertEqual(TestOutcomeStatus.AVerifier, res.Status);
     }
 
+    private static void TestEvaluatorDetectsPronounShift()
+    {
+        var tc = new TestCase
+        {
+            Id = "NR-PRON", Category = "Orthographe", Mode = CorrectionMode.Corriger,
+            Input = "Bonjour, j'ai bien recu votre message.",
+            ExpectedOutput = "Bonjour, j'ai bien reçu votre message."
+        };
+        var res = TestEvaluator.Evaluate(tc, "Bonjour, nous avons bien reçu votre message.", 400);
+        AssertEqual(TestOutcomeStatus.Echoue, res.Status);
+        AssertTrue(res.Reason.Contains("pronom", StringComparison.OrdinalIgnoreCase), "Doit signaler le changement de pronom.");
+    }
+
+    private static void TestEvaluatorStrictAccentFailure()
+    {
+        var tc = new TestCase
+        {
+            Id = "NR-ACC", Category = "Orthographe", Mode = CorrectionMode.Corriger,
+            Input = "Un rembourssement integral.",
+            ExpectedOutput = "Un remboursement intégral."
+        };
+        var res = TestEvaluator.Evaluate(tc, "Un remboursement integral.", 350);
+        AssertEqual(TestOutcomeStatus.Echoue, res.Status);
+    }
+
     private static void TestHistoryCompareRuns()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"correcteur_runs_{Guid.NewGuid():N}");
@@ -929,8 +958,8 @@ internal static class Program
 
         var report = await runner.RunAsync(cases, settings, "Tous", progress);
 
-        string jsonPath = Path.Combine(outputDir, "rapport_exemple.json");
-        string csvPath = Path.Combine(outputDir, "rapport_exemple.csv");
+        string jsonPath = Path.Combine(outputDir, "rapport_apres_optimisation.json");
+        string csvPath = Path.Combine(outputDir, "rapport_apres_optimisation.csv");
         TestReportExporter.ExportJson(report, jsonPath);
         TestReportExporter.ExportCsv(report, csvPath);
 

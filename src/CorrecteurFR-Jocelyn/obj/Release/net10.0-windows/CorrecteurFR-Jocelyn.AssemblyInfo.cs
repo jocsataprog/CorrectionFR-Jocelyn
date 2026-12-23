@@ -16,7 +16,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyDescriptionAttribute(("Application Windows native de correction, reformulation et mise en forme professi" +
     "onnelle en français via Ollama local."))]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5799815f271359409c4a0fedcc31ec7cb2af64f4")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8d41479511d5563d30e9a818452465b39113653d")]
 [assembly: System.Reflection.AssemblyProductAttribute("CorrecteurFR-Jocelyn")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CorrecteurFR-Jocelyn")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
