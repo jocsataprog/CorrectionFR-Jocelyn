@@ -29,9 +29,9 @@ public sealed class BoolToVisibilityConverter : IValueConverter
 
 public sealed class OllamaStateToBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush ReadyBrush = new(Color.FromRgb(0x16, 0xA3, 0x4A));
-    private static readonly SolidColorBrush CheckingBrush = new(Color.FromRgb(0xD9, 0x77, 0x06));
-    private static readonly SolidColorBrush ErrorBrush = new(Color.FromRgb(0xDC, 0x26, 0x26));
+    private static readonly SolidColorBrush ReadyBrush = new(Color.FromRgb(0x75, 0xB9, 0xA2));
+    private static readonly SolidColorBrush CheckingBrush = new(Color.FromRgb(0xE5, 0xA9, 0x6D));
+    private static readonly SolidColorBrush ErrorBrush = new(Color.FromRgb(0xD9, 0x7A, 0x7A));
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
         value is OllamaConnectionState state
@@ -78,9 +78,9 @@ public sealed class AiEngineToLabelConverter : IValueConverter
 
 public sealed class OmniRouteStateToBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush ReadyBrush = new(Color.FromRgb(0x16, 0xA3, 0x4A));
-    private static readonly SolidColorBrush CheckingBrush = new(Color.FromRgb(0xD9, 0x77, 0x06));
-    private static readonly SolidColorBrush ErrorBrush = new(Color.FromRgb(0xDC, 0x26, 0x26));
+    private static readonly SolidColorBrush ReadyBrush = new(Color.FromRgb(0x70, 0xC9, 0xA6));
+    private static readonly SolidColorBrush CheckingBrush = new(Color.FromRgb(0xE5, 0xA9, 0x6D));
+    private static readonly SolidColorBrush ErrorBrush = new(Color.FromRgb(0xD9, 0x7A, 0x7A));
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
         value is OmniRouteConnectionState state

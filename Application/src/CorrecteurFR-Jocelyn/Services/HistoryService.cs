@@ -66,6 +66,16 @@ public sealed class HistoryService
         Save(entries);
     }
 
+    public void Delete(Guid id)
+    {
+        var entries = Load();
+        int removed = entries.RemoveAll(e => e.Id == id);
+        if (removed > 0)
+        {
+            Save(entries);
+        }
+    }
+
     public void Clear()
     {
         try

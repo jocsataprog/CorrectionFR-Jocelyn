@@ -1,102 +1,399 @@
 <Window x:Class="CorrecteurFRJocelyn.Views.HistoryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Historique local — CorrecteurFR-Jocelyn"
+        Title="Historique des corrections — CorrecteurFR-Jocelyn"
         Icon="pack://application:,,,/CorrecteurFR-Jocelyn;component/Assets/app.ico"
-        Width="760"
-        Height="520"
-        MinWidth="580"
-        MinHeight="380"
+        Width="1080"
+        Height="700"
+        MinWidth="760"
+        MinHeight="500"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackgroundBrush}"
-        FontFamily="{StaticResource AppFontFamily}">
+        FontFamily="{StaticResource AppFontFamily}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
 
-    <Grid Margin="20">
+    <Grid Margin="22,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="Historique local"
-                       FontSize="18"
-                       FontWeight="Bold"
-                       Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="L'historique est désactivé par défaut. Vous pouvez l'activer dans les Paramètres."
-                       FontSize="12.5"
-                       Foreground="{DynamicResource TextMutedBrush}"
-                       Visibility="{Binding IsHistoryEnabled, Converter={StaticResource InverseBoolToVisibility}}"
-                       Margin="0,3,0,0" />
-            <TextBlock Text="Les entrées sont stockées uniquement sur cet ordinateur."
-                       FontSize="12.5"
-                       Foreground="{DynamicResource TextMutedBrush}"
-                       Visibility="{Binding IsHistoryEnabled, Converter={StaticResource BoolToVisibility}}"
-                       Margin="0,3,0,0" />
-        </StackPanel>
+        <!-- 1. Barre d'outils supérieure adaptative (design Google Stitch) -->
+        <Border Grid.Row="0"
+                Style="{StaticResource CardBorderStyle}"
+                Padding="16,12"
+                Margin="0,0,0,16">
+            <WrapPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,18,2">
+                    <Button IsCancel="True"
+                            Style="{StaticResource HeaderButtonStyle}"
+                            Background="{DynamicResource SubtleSurfaceBrush}"
+                            Padding="12,7"
+                            Margin="0,0,14,0"
+                            ToolTip="Fermer l'historique et revenir à l'éditeur (Échap)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconArrowBack}"
+                                  Fill="{DynamicResource AccentBrush}"
+                                  Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  Margin="0,0,7,0" />
+                            <TextBlock Text="Retour à l'éditeur" FontWeight="Medium" />
+                        </StackPanel>
+                    </Button>
 
-        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="8">
-            <Grid>
+                    <Border Width="4" Height="18"
+                            CornerRadius="2"
+                            Background="{DynamicResource SecondaryAccentBrush}"
+                            Margin="0,0,10,0" />
+                    <TextBlock Text="Historique des corrections"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Recherche, filtre par mode et purge -->
+                <WrapPanel VerticalAlignment="Center">
+                    <Border Background="{DynamicResource EditorBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="10,0"
+                            Margin="0,2,8,2"
+                            MinWidth="170"
+                            MaxWidth="260">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0"
+                                  Data="{StaticResource IconSearch}"
+                                  Fill="{DynamicResource TextMutedBrush}"
+                                  Width="14" Height="14"
+                                  Stretch="Uniform"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,7,0" />
+                            <TextBox Grid.Column="1"
+                                     Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0,7"
+                                     FontSize="12.5"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     CaretBrush="{DynamicResource AccentBrush}"
+                                     ToolTip="Rechercher un texte dans l'historique" />
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,8,2">
+                        <TextBlock Text="Mode :"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,7,0" />
+                        <ComboBox ItemsSource="{Binding ModeFilterOptions}"
+                                  SelectedItem="{Binding SelectedModeFilter}"
+                                  Style="{StaticResource ModernComboBoxStyle}"
+                                  MinWidth="135" />
+                    </StackPanel>
+
+                    <Button Command="{Binding ClearHistoryCommand}"
+                            Style="{StaticResource CardActionButtonStyle}"
+                            Background="{DynamicResource SubtleSurfaceBrush}"
+                            Padding="12,7"
+                            Margin="0,2,0,2"
+                            ToolTip="Supprimer toutes les entrées de l'historique local">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconDeleteSweep}"
+                                  Fill="{DynamicResource TextMutedBrush}"
+                                  Width="15" Height="15"
+                                  Stretch="Uniform"
+                                  Margin="0,0,6,0" />
+                            <TextBlock Text="Tout effacer" />
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+            </WrapPanel>
+        </Border>
+
+        <!-- Note discrète de confidentialité -->
+        <TextBlock Grid.Row="1"
+                   Text="L'historique est désactivé par défaut. Vous pouvez l'activer dans les Paramètres."
+                   FontSize="12"
+                   Foreground="{DynamicResource TextMutedBrush}"
+                   Visibility="{Binding IsHistoryEnabled, Converter={StaticResource InverseBoolToVisibility}}"
+                   Margin="4,0,0,12" />
+
+        <!-- 2. Zone principale Master-Detail (Liste des cartes + Détail comparatif) -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="5*" MinWidth="280" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="7*" MinWidth="360" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Colonne gauche : Liste de cartes -->
+            <Grid Grid.Column="0">
                 <ListBox ItemsSource="{Binding Entries}"
                          SelectedItem="{Binding SelectedEntry}"
                          Background="Transparent"
                          BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          MouseDoubleClick="ListBox_MouseDoubleClick"
                          Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVisibility}}">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Margin" Value="0,0,0,10" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="CardBd"
+                                                Background="{DynamicResource CardBackgroundBrush}"
+                                                BorderBrush="{DynamicResource BorderBrushSubtle}"
+                                                BorderThickness="1"
+                                                CornerRadius="14"
+                                                Padding="16,13"
+                                                Effect="{StaticResource CardShadowEffect}">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CardBd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="CardBd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                <Setter TargetName="CardBd" Property="BorderThickness" Value="2" />
+                                                <Setter TargetName="CardBd" Property="Padding" Value="15,12" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="{DynamicResource BorderBrushSubtle}"
-                                    BorderThickness="0,0,0,1"
-                                    Padding="8,8">
-                                <StackPanel>
-                                    <Grid>
+                            <StackPanel>
+                                <Grid Margin="0,0,0,7">
+                                    <Border Background="{DynamicResource SecondaryAccentSoftBrush}"
+                                            BorderBrush="{DynamicResource SecondaryAccentBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="12"
+                                            Padding="10,2"
+                                            HorizontalAlignment="Left">
                                         <TextBlock Text="{Binding Mode, Converter={StaticResource CorrectionModeToLabel}}"
-                                                   FontWeight="SemiBold"
-                                                   FontSize="12.5"
-                                                   Foreground="{DynamicResource AccentBrush}" />
-                                        <TextBlock Text="{Binding Timestamp, StringFormat={}{0:dd/MM/yyyy HH:mm}}"
                                                    FontSize="11.5"
-                                                   Foreground="{DynamicResource TextMutedBrush}"
-                                                   HorizontalAlignment="Right" />
-                                    </Grid>
-                                    <TextBlock Text="{Binding Preview}"
-                                               FontSize="13"
-                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                               TextTrimming="CharacterEllipsis"
-                                               Margin="0,3,0,0" />
-                                </StackPanel>
-                            </Border>
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Timestamp, StringFormat={}{0:dd/MM/yyyy HH:mm}}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+
+                                <TextBlock Text="{Binding CorrectedText}"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           TextWrapping="Wrap"
+                                           MaxHeight="40"
+                                           TextTrimming="CharacterEllipsis"
+                                           Margin="0,0,0,7" />
+
+                                <Grid>
+                                    <TextBlock Text="{Binding DurationSeconds, StringFormat={}Durée : {0:F2} s}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7"
+                                                 Fill="{DynamicResource SuccessAccentBrush}"
+                                                 Margin="0,0,5,0" />
+                                        <TextBlock Text="Mémorisé"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <TextBlock Text="Aucune entrée enregistrée."
-                           FontSize="13.5"
-                           Foreground="{DynamicResource TextMutedBrush}"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+                <Border Style="{StaticResource CardBorderStyle}"
+                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Aucune entrée enregistrée."
+                               FontSize="13.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Border>
             </Grid>
-        </Border>
 
-        <Grid Grid.Row="2" Margin="0,14,0,0">
-            <Button Content="Vider l'historique"
-                    Command="{Binding ClearHistoryCommand}"
-                    Style="{StaticResource DangerButtonStyle}"
-                    HorizontalAlignment="Left" />
+            <!-- Colonne droite : Détail de la correction sélectionnée -->
+            <Border Grid.Column="2"
+                    Style="{StaticResource CardBorderStyle}"
+                    Padding="20,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Fermer"
-                        IsCancel="True"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        MinWidth="100"
-                        Margin="0,0,10,0" />
-                <Button Content="Charger"
-                        Click="LoadButton_Click"
-                        IsEnabled="{Binding HasSelection}"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        MinWidth="110" />
-            </StackPanel>
+                    <!-- En-tête détail -->
+                    <Border Grid.Row="0"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="0,0,0,1"
+                            Padding="0,0,0,14"
+                            Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <Border Width="4" Height="16"
+                                            CornerRadius="2"
+                                            Background="{DynamicResource AccentBrush}"
+                                            Margin="0,0,9,0" />
+                                    <TextBlock Text="{Binding DetailTitle}"
+                                               FontSize="15.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding DetailMeta}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Click="CopyDetailButton_Click"
+                                        IsEnabled="{Binding HasSelection}"
+                                        Style="{StaticResource CardActionButtonStyle}"
+                                        Background="{DynamicResource SubtleSurfaceBrush}"
+                                        Padding="12,7"
+                                        Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconCopy}"
+                                              Fill="{DynamicResource AccentBrush}"
+                                              Width="13" Height="13"
+                                              Stretch="Uniform"
+                                              Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding CopyButtonLabel}" FontWeight="Medium" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="LoadButton_Click"
+                                        IsEnabled="{Binding HasSelection}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Padding="14,7">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconEditNote}"
+                                              Fill="{DynamicResource AccentTextBrush}"
+                                              Width="15" Height="15"
+                                              Stretch="Uniform"
+                                              Margin="0,0,6,0" />
+                                        <TextBlock Text="Recharger dans l'éditeur" FontSize="12.5" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Texte original & Texte corrigé -->
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="Texte original"
+                                       FontSize="12.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       Margin="0,0,0,6" />
+                            <Border Background="{DynamicResource EditorBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushSubtle}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="16,14"
+                                    Margin="0,0,0,16">
+                                <TextBox Text="{Binding SelectedEntry.OriginalText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         TextWrapping="Wrap"
+                                         FontSize="14"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Border>
+
+                            <TextBlock Text="Texte corrigé"
+                                       FontSize="12.5"
+                                       FontWeight="Medium"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       Margin="0,0,0,6" />
+                            <Border Background="{DynamicResource OutputBackgroundBrush}"
+                                    BorderBrush="{DynamicResource BorderBrushSubtle}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="16,14"
+                                    MinHeight="160">
+                                <TextBox Text="{Binding SelectedEntry.CorrectedText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         TextWrapping="Wrap"
+                                         FontSize="14"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <TextBlock Grid.Row="1"
+                               Text="Sélectionnez une correction à gauche pour afficher le détail."
+                               FontSize="13.5"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                    <!-- Pied détail -->
+                    <Border Grid.Row="2"
+                            BorderBrush="{DynamicResource BorderBrushSubtle}"
+                            BorderThickness="0,1,0,0"
+                            Padding="0,12,0,0"
+                            Margin="0,14,0,0">
+                        <Grid>
+                            <TextBlock Text="{Binding DetailCounts}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center" />
+
+                            <Button Command="{Binding DeleteSelectedCommand}"
+                                    Style="{StaticResource CardActionButtonStyle}"
+                                    Background="{DynamicResource SubtleSurfaceBrush}"
+                                    HorizontalAlignment="Right"
+                                    Padding="12,6">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconTrash}"
+                                          Fill="{DynamicResource TextMutedBrush}"
+                                          Width="13" Height="13"
+                                          Stretch="Uniform"
+                                          Margin="0,0,6,0" />
+                                    <TextBlock Text="Supprimer de l'historique" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </Window>

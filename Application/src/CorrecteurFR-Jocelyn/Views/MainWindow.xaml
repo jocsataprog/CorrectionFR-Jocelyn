@@ -5,8 +5,8 @@
         Icon="pack://application:,,,/CorrecteurFR-Jocelyn;component/Assets/app.ico"
         Width="1260"
         Height="780"
-        MinWidth="560"
-        MinHeight="560"
+        MinWidth="460"
+        MinHeight="480"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource AppBackgroundBrush}"
         FontFamily="{StaticResource AppFontFamily}"
@@ -29,26 +29,20 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- EN-TÊTE -->
+        <!-- EN-TÊTE ADAPTATIF (passe proprement sur plusieurs lignes quand la largeur diminue) -->
         <Border Grid.Row="0"
                 Background="{DynamicResource HeaderBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrushSubtle}"
                 BorderThickness="0,0,0,1"
-                Padding="24,14">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
+                Padding="20,12">
+            <WrapPanel VerticalAlignment="Center">
                 <!-- Logo + Nom + Indicateur IA locale -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,20,6">
                     <Image Source="pack://application:,,,/CorrecteurFR-Jocelyn;component/Assets/logo.png"
-                           Width="44" Height="44"
+                           Width="42" Height="42"
                            Stretch="Uniform"
                            RenderOptions.BitmapScalingMode="HighQuality"
-                           Margin="0,0,14,0"
+                           Margin="0,0,12,0"
                            VerticalAlignment="Center">
                         <Image.Effect>
                             <DropShadowEffect BlurRadius="10"
@@ -58,18 +52,18 @@
                                               Color="#0F172A" />
                         </Image.Effect>
                     </Image>
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel VerticalAlignment="Center" MaxWidth="460">
+                        <WrapPanel VerticalAlignment="Center">
                             <TextBlock Text="CorrecteurFR-Jocelyn"
                                        FontSize="19"
                                        FontWeight="Bold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       Margin="0,0,10,0" />
                             <Border Background="{DynamicResource SecondaryAccentSoftBrush}"
                                     BorderBrush="{DynamicResource SecondaryAccentBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="6"
                                     Padding="8,2"
-                                    Margin="10,0,0,0"
                                     VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Path Data="{StaticResource IconShield}"
@@ -83,103 +77,169 @@
                                                Foreground="{DynamicResource SecondaryAccentTextBrush}" />
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
+                        </WrapPanel>
                         <TextBlock Text="{Binding HeaderSubtitleText}"
                                    FontSize="11.5"
+                                   TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    Margin="0,2,0,0" />
                     </StackPanel>
                 </StackPanel>
 
-                <!-- État Ollama + Historique + Thème + Paramètres -->
-                <WrapPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <!-- État IA + Actions + Thème + Toujours au premier plan + Paramètres (boutons à 75 %) -->
+                <WrapPanel VerticalAlignment="Center" Margin="0,2,0,2">
                     <Button Command="{Binding CheckOllamaCommand}"
                             ToolTip="{Binding EngineStatusTooltip}"
-                            Style="{StaticResource HeaderButtonStyle}"
-                            Margin="0,2,8,2">
+                            Style="{StaticResource HeaderMenuButtonStyle}"
+                            Margin="0,1.5,6,1.5">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="9" Height="9"
+                            <Ellipse Width="7" Height="7"
                                      Fill="{Binding OllamaState, Converter={StaticResource OllamaStateToBrush}}"
-                                     Margin="0,0,7,0"
+                                     Margin="0,0,5,0"
                                      VerticalAlignment="Center" />
                             <TextBlock Text="{Binding OllamaBadgeText}"
-                                       FontSize="12"
+                                       FontSize="9"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" />
                         </StackPanel>
                     </Button>
 
                     <Button Command="{Binding OpenTestsDashboardCommand}"
-                            Style="{StaticResource HeaderButtonStyle}"
-                            Margin="0,2,8,2"
+                            Style="{StaticResource HeaderMenuButtonStyle}"
+                            Margin="0,1.5,6,1.5"
                             ToolTip="Ouvrir le tableau de bord de la batterie de tests IA">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="{StaticResource IconTests}"
                                   Fill="{DynamicResource AccentBrush}"
-                                  Width="14" Height="14"
+                                  Width="10.5" Height="10.5"
                                   Stretch="Uniform"
-                                  Margin="0,0,6,0" />
+                                  Margin="0,0,4.5,0" />
                             <TextBlock Text="Tests IA" />
                         </StackPanel>
                     </Button>
 
                     <Button Command="{Binding OpenLearningCommand}"
-                            Style="{StaticResource HeaderButtonStyle}"
-                            Margin="0,2,8,2"
+                            Style="{StaticResource HeaderMenuButtonStyle}"
+                            Margin="0,1.5,6,1.5"
                             ToolTip="Consulter, modifier ou supprimer les corrections mémorisées (SQLite local)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="{StaticResource IconLearning}"
                                   Fill="{DynamicResource SecondaryAccentBrush}"
-                                  Width="15" Height="15"
+                                  Width="11" Height="11"
                                   Stretch="Uniform"
-                                  Margin="0,0,6,0" />
+                                  Margin="0,0,4.5,0" />
                             <TextBlock Text="Apprentissage" />
                         </StackPanel>
                     </Button>
 
                     <Button Command="{Binding OpenHistoryCommand}"
-                            Style="{StaticResource HeaderButtonStyle}"
-                            Margin="0,2,8,2"
+                            Style="{StaticResource HeaderMenuButtonStyle}"
+                            Margin="0,1.5,6,1.5"
                             ToolTip="Consulter l'historique local (désactivé par défaut)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="{StaticResource IconHistory}"
                                   Fill="{DynamicResource TextSecondaryBrush}"
-                                  Width="14" Height="14"
+                                  Width="10.5" Height="10.5"
                                   Stretch="Uniform"
-                                  Margin="0,0,6,0" />
+                                  Margin="0,0,4.5,0" />
                             <TextBlock Text="Historique" />
                         </StackPanel>
                     </Button>
 
-                    <Button Command="{Binding ToggleThemeCommand}"
-                            Style="{StaticResource HeaderButtonStyle}"
-                            Margin="0,2,8,2"
-                            ToolTip="Basculer entre le thème clair et le thème sombre">
+                    <Button x:Name="ThemeMenuButton"
+                            Click="ThemeMenuButton_Click"
+                            Style="{StaticResource HeaderMenuButtonStyle}"
+                            Margin="0,1.5,6,1.5"
+                            ToolTip="Choisir le thème d'affichage (Mode clair / Mode sombre)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Path Data="{StaticResource IconTheme}"
-                                  Fill="{DynamicResource SecondaryAccentBrush}"
-                                  Width="14" Height="14"
+                            <Path Data="{StaticResource IconSun}"
+                                  Fill="{DynamicResource AccentBrush}"
+                                  Width="10.5" Height="10.5"
                                   Stretch="Uniform"
-                                  Margin="0,0,6,0" />
-                            <TextBlock Text="{Binding ThemeButtonLabel}" />
+                                  Margin="0,0,4.5,0"
+                                  Visibility="{Binding IsLightTheme, Converter={StaticResource BoolToVisibility}}" />
+                            <Path Data="{StaticResource IconMoon}"
+                                  Fill="{DynamicResource SecondaryAccentBrush}"
+                                  Width="10.5" Height="10.5"
+                                  Stretch="Uniform"
+                                  Margin="0,0,4.5,0"
+                                  Visibility="{Binding IsDarkTheme, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Text="Thème" />
+                            <Path Data="{StaticResource IconChevronDown}"
+                                  Stroke="{DynamicResource TextSecondaryBrush}"
+                                  StrokeThickness="1.2"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Width="6" Height="4"
+                                  Stretch="Uniform"
+                                  Margin="5,1,0,0"
+                                  VerticalAlignment="Center" />
                         </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="ThemeContextMenu"
+                                         Style="{StaticResource ThemeContextMenuStyle}"
+                                         Placement="Bottom">
+                                <MenuItem Header="Mode clair"
+                                          IsCheckable="False"
+                                          IsChecked="{Binding IsLightTheme, Mode=OneWay}"
+                                          Command="{Binding SetLightThemeCommand}"
+                                          Style="{StaticResource ThemeMenuItemStyle}">
+                                    <MenuItem.Icon>
+                                        <Path Data="{StaticResource IconSun}"
+                                              Fill="{DynamicResource AccentBrush}"
+                                              Width="14" Height="14"
+                                              Stretch="Uniform" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="Mode sombre"
+                                          IsCheckable="False"
+                                          IsChecked="{Binding IsDarkTheme, Mode=OneWay}"
+                                          Command="{Binding SetDarkThemeCommand}"
+                                          Style="{StaticResource ThemeMenuItemStyle}">
+                                    <MenuItem.Icon>
+                                        <Path Data="{StaticResource IconMoon}"
+                                              Fill="{DynamicResource SecondaryAccentBrush}"
+                                              Width="14" Height="14"
+                                              Stretch="Uniform" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                            </ContextMenu>
+                        </Button.ContextMenu>
                     </Button>
 
+                    <ToggleButton x:Name="PinTopmostToggle"
+                                  Style="{StaticResource HeaderMenuToggleButtonStyle}"
+                                  Checked="PinTopmostToggle_Changed"
+                                  Unchecked="PinTopmostToggle_Changed"
+                                  Margin="0,1.5,6,1.5"
+                                  ToolTip="Toujours au premier plan">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path x:Name="PinIcon"
+                                  Data="{StaticResource IconPin}"
+                                  Fill="{DynamicResource TextSecondaryBrush}"
+                                  Width="10" Height="10"
+                                  Stretch="Uniform"
+                                  Margin="0,0,4.5,0" />
+                            <TextBlock Text="Épingler" />
+                        </StackPanel>
+                    </ToggleButton>
+
                     <Button Command="{Binding OpenSettingsCommand}"
-                            Style="{StaticResource HeaderButtonStyle}"
-                            Margin="0,2,0,2"
+                            Style="{StaticResource HeaderMenuButtonStyle}"
+                            Margin="0,1.5,0,1.5"
                             ToolTip="Ouvrir les paramètres (Ctrl+,)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="{StaticResource IconSettings}"
                                   Fill="{DynamicResource TextSecondaryBrush}"
-                                  Width="14" Height="14"
+                                  Width="10.5" Height="10.5"
                                   Stretch="Uniform"
-                                  Margin="0,0,6,0" />
+                                  Margin="0,0,4.5,0" />
                             <TextBlock Text="Paramètres" />
                         </StackPanel>
                     </Button>
                 </WrapPanel>
-            </Grid>
+            </WrapPanel>
         </Border>
 
         <!-- Bannière d'erreur contextuelle -->
@@ -219,14 +279,14 @@
             </Grid>
         </Border>
 
-        <!-- BARRE DE SÉLECTION DU MOTEUR IA (strictement additive) -->
+        <!-- BARRE DE SÉLECTION DU MOTEUR IA (adaptative, retour à la ligne automatique) -->
         <Border Grid.Row="2"
-                Background="{DynamicResource HeaderBackgroundBrush}"
+                Background="{DynamicResource EngineBarBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrushSubtle}"
                 BorderThickness="0,0,0,1"
-                Padding="24,9">
+                Padding="20,9">
             <WrapPanel VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,20,2">
+                <WrapPanel VerticalAlignment="Center" Margin="0,2,18,2">
                     <TextBlock Text="Moteur IA :"
                                FontSize="12.5"
                                FontWeight="SemiBold"
@@ -236,7 +296,8 @@
                     <ComboBox ItemsSource="{Binding AvailableEngines}"
                               SelectedItem="{Binding SelectedEngine}"
                               Style="{StaticResource ModernComboBoxStyle}"
-                              MinWidth="175"
+                              MinWidth="150"
+                              MaxWidth="240"
                               Padding="10,5">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
@@ -244,43 +305,46 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-                </StackPanel>
+                </WrapPanel>
 
-                <!-- Options spécifiques OmniRoute (masquées quand Ollama est sélectionné) -->
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Margin="0,2,0,2"
-                            Visibility="{Binding IsOmniRouteSelected, Converter={StaticResource BoolToVisibility}}">
+                <!-- Options spécifiques OmniRoute (adaptatives, masquées quand Ollama est sélectionné) -->
+                <WrapPanel VerticalAlignment="Center"
+                           Margin="0,2,0,2"
+                           Visibility="{Binding IsOmniRouteSelected, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="Combo OmniRoute :"
                                FontSize="12.5"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}"
                                VerticalAlignment="Center"
-                               Margin="0,0,8,0" />
+                               Margin="0,2,8,2" />
                     <ComboBox ItemsSource="{Binding OmniRouteCombos}"
                               SelectedItem="{Binding SelectedOmniRouteCombo}"
                               DisplayMemberPath="DisplayName"
                               Style="{StaticResource ModernComboBoxStyle}"
-                              MinWidth="210"
+                              MinWidth="160"
+                              MaxWidth="280"
+                              Margin="0,2,8,2"
                               Padding="10,5"
                               ToolTip="Sélectionner une combinaison (Combo) réellement configurée dans OmniRoute" />
                     <Button Content="Actualiser"
                             Command="{Binding RefreshCombosCommand}"
                             Style="{StaticResource CardActionButtonStyle}"
-                            Margin="8,0,12,0"
+                            Margin="0,2,12,2"
                             Padding="12,5"
                             ToolTip="Actualiser manuellement la liste des Combos OmniRoute" />
                     <TextBlock Text="(peut router vers des fournisseurs distants)"
                                FontSize="11.5"
                                FontStyle="Italic"
+                               TextWrapping="Wrap"
                                Foreground="{DynamicResource TextMutedBrush}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
+                               VerticalAlignment="Center"
+                               Margin="0,2,0,2" />
+                </WrapPanel>
             </WrapPanel>
         </Border>
 
         <!-- ZONE PRINCIPALE (bascule automatiquement en vertical si fenêtre étroite) -->
-        <Grid x:Name="WorkspaceGrid" Grid.Row="3" Margin="24,18,24,14">
+        <Grid x:Name="WorkspaceGrid" Grid.Row="3" Margin="20,14,20,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LeftCol" Width="*" MinWidth="240" />
                 <ColumnDefinition x:Name="SplitterCol" Width="18" />
@@ -306,9 +370,9 @@
                     <Border Grid.Row="0"
                             BorderBrush="{DynamicResource BorderBrushSubtle}"
                             BorderThickness="0,0,0,1"
-                            Padding="18,11">
-                        <Grid>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            Padding="16,9">
+                        <WrapPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
                                 <Border Width="4" Height="16"
                                         CornerRadius="2"
                                         Background="{DynamicResource AccentBrush}"
@@ -321,7 +385,7 @@
 
                             <Button Command="{Binding ClearCommand}"
                                     Style="{StaticResource CardActionButtonStyle}"
-                                    HorizontalAlignment="Right"
+                                    Margin="0,2,0,2"
                                     ToolTip="Effacer les zones de texte après confirmation">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Path Data="{StaticResource IconTrash}"
@@ -332,14 +396,14 @@
                                     <TextBlock Text="Effacer" />
                                 </StackPanel>
                             </Button>
-                        </Grid>
+                        </WrapPanel>
                     </Border>
 
-                    <!-- Zone de saisie au fond légèrement contrasté -->
+                    <!-- Zone de saisie au fond doux et reposant -->
                     <Border Grid.Row="1"
                             Background="{DynamicResource EditorBackgroundBrush}"
-                            Margin="12,12,12,8"
-                            CornerRadius="10"
+                            Margin="12,12,12,6"
+                            CornerRadius="12"
                             BorderBrush="{DynamicResource BorderBrushSubtle}"
                             BorderThickness="1">
                         <TextBox x:Name="OriginalTextBox"
@@ -349,17 +413,18 @@
                     </Border>
 
                     <Border Grid.Row="2"
-                            Padding="18,4,18,11">
-                        <Grid>
+                            Padding="16,4,16,9">
+                        <WrapPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding OriginalStats}"
                                        FontSize="11.5"
                                        FontWeight="Medium"
-                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       Margin="0,2,16,2" />
                             <TextBlock Text="{Binding DefaultModeHint}"
                                        FontSize="11.5"
                                        Foreground="{DynamicResource TextMutedBrush}"
-                                       HorizontalAlignment="Right" />
-                        </Grid>
+                                       Margin="0,2,0,2" />
+                        </WrapPanel>
                     </Border>
                 </Grid>
             </Border>
@@ -389,9 +454,9 @@
                     <Border Grid.Row="0"
                             BorderBrush="{DynamicResource BorderBrushSubtle}"
                             BorderThickness="0,0,0,1"
-                            Padding="18,11">
-                        <Grid>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            Padding="16,9">
+                        <WrapPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
                                 <Border Width="4" Height="16"
                                         CornerRadius="2"
                                         Background="{DynamicResource SecondaryAccentBrush}"
@@ -402,10 +467,10 @@
                                            Foreground="{DynamicResource TextPrimaryBrush}" />
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <WrapPanel VerticalAlignment="Center">
                                 <Button Command="{Binding CompareCommand}"
                                         Style="{StaticResource CardActionButtonStyle}"
-                                        Margin="0,0,7,0"
+                                        Margin="0,2,7,2"
                                         ToolTip="Afficher les mots ajoutés, supprimés et modifiés">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path Data="{StaticResource IconCompare}"
@@ -419,6 +484,7 @@
 
                                 <Button Command="{Binding CopyCommand}"
                                         Style="{StaticResource CardActionButtonStyle}"
+                                        Margin="0,2,0,2"
                                         ToolTip="Copier le résultat dans le presse-papiers">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path Data="{StaticResource IconCopy}"
@@ -429,8 +495,8 @@
                                         <TextBlock Text="Copier" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Button>
-                            </StackPanel>
-                        </Grid>
+                            </WrapPanel>
+                        </WrapPanel>
                     </Border>
 
                     <!-- Indicateur de chargement fluide -->
@@ -444,8 +510,8 @@
 
                     <Border Grid.Row="2"
                             Background="{DynamicResource OutputBackgroundBrush}"
-                            Margin="12,12,12,8"
-                            CornerRadius="10"
+                            Margin="14,14,14,8"
+                            CornerRadius="12"
                             BorderBrush="{DynamicResource BorderBrushSubtle}"
                             BorderThickness="1">
                         <TextBox x:Name="CorrectedTextBox"
@@ -456,9 +522,9 @@
                     </Border>
 
                     <Border Grid.Row="3"
-                            Padding="18,4,14,10">
-                        <Grid>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            Padding="16,4,12,9">
+                        <WrapPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
                                 <TextBlock Text="{Binding CorrectedStats}"
                                            FontSize="11.5"
                                            FontWeight="Medium"
@@ -473,7 +539,7 @@
 
                             <Button Command="{Binding ValidateAndSaveCommand}"
                                     Style="{StaticResource CardActionButtonStyle}"
-                                    HorizontalAlignment="Right"
+                                    Margin="0,2,0,2"
                                     ToolTip="Enregistrer cette paire original/résultat dans la base locale SQLite pour ce mode">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Path Data="{StaticResource IconSaveCheck}"
@@ -484,7 +550,7 @@
                                     <TextBlock Text="Valider et mémoriser" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Button>
-                        </Grid>
+                        </WrapPanel>
                     </Border>
                 </Grid>
             </Border>
@@ -556,22 +622,15 @@
             </WrapPanel>
         </Border>
 
-        <!-- PIED DE FENÊTRE -->
+        <!-- PIED DE FENÊTRE ADAPTATIF -->
         <Border Grid.Row="5"
                 Background="{DynamicResource StatusBarBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrushSubtle}"
                 BorderThickness="0,1,0,0"
-                Padding="24,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Indicateur de disponibilité Ollama -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
+                Padding="20,9">
+            <WrapPanel VerticalAlignment="Center">
+                <!-- Indicateur de disponibilité du moteur actif -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
                     <Ellipse Width="8" Height="8"
                              Fill="{Binding OllamaState, Converter={StaticResource OllamaStateToBrush}}"
                              Margin="0,0,6,0"
@@ -583,31 +642,31 @@
                 </StackPanel>
 
                 <!-- Messages d'information / statut -->
-                <TextBlock Grid.Column="1"
-                           Text="{Binding StatusMessage}"
+                <TextBlock Text="{Binding StatusMessage}"
                            FontSize="12"
+                           TextWrapping="Wrap"
                            Foreground="{DynamicResource TextMutedBrush}"
                            VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
+                           Margin="0,2,16,2" />
 
                 <!-- Temps de traitement -->
-                <TextBlock Grid.Column="2"
-                           Text="{Binding DurationText}"
+                <TextBlock Text="{Binding DurationText}"
                            FontSize="12"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimaryBrush}"
-                           Margin="18,0,16,0"
+                           Margin="0,2,14,2"
                            VerticalAlignment="Center" />
 
-                <Border Grid.Column="3"
-                        Background="{DynamicResource SubtleSurfaceBrush}"
-                        CornerRadius="6"
-                        Padding="9,3">
+                <Border Background="{DynamicResource SubtleSurfaceBrush}"
+                        CornerRadius="8"
+                        Padding="10,4"
+                        Margin="0,2,0,2">
                     <TextBlock Text="{Binding FooterPrivacyText}"
                                FontSize="11"
+                               TextWrapping="Wrap"
                                Foreground="{DynamicResource TextMutedBrush}" />
                 </Border>
-            </Grid>
+            </WrapPanel>
         </Border>
     </Grid>
 </Window>

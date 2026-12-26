@@ -3,7 +3,7 @@
 ; Ollama et le modèle local restent des composants externes distincts.
 
 #define MyAppName "CorrecteurFR-Jocelyn"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "Jocelyn"
 #define MyAppExeName "CorrecteurFR-Jocelyn.exe"
 

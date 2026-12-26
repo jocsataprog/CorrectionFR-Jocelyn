@@ -120,6 +120,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         OpenTestsDashboardCommand = new RelayCommand(() => _openTestsDashboard(_settings.Clone()));
         ValidateAndSaveCommand = new RelayCommand(ValidateAndSave, CanValidateAndSave);
         ToggleThemeCommand = new RelayCommand(ToggleTheme);
+        SetLightThemeCommand = new RelayCommand(() => SetTheme(AppTheme.Clair));
+        SetDarkThemeCommand = new RelayCommand(() => SetTheme(AppTheme.Sombre));
         DismissErrorCommand = new RelayCommand(() => ErrorBannerMessage = null);
     }
 
@@ -335,12 +337,15 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         {
             if (SetProperty(ref _isDarkTheme, value))
             {
+                OnPropertyChanged(nameof(IsLightTheme));
                 OnPropertyChanged(nameof(ThemeButtonLabel));
             }
         }
     }
 
-    public string ThemeButtonLabel => IsDarkTheme ? "Thème clair" : "Thème sombre";
+    public bool IsLightTheme => !_isDarkTheme;
+
+    public string ThemeButtonLabel => "Thème";
 
     public double EditorFontSize => _settings.FontSize;
 
@@ -384,6 +389,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public RelayCommand OpenTestsDashboardCommand { get; }
     public RelayCommand ValidateAndSaveCommand { get; }
     public RelayCommand ToggleThemeCommand { get; }
+    public RelayCommand SetLightThemeCommand { get; }
+    public RelayCommand SetDarkThemeCommand { get; }
     public RelayCommand DismissErrorCommand { get; }
 
     public async Task InitializeAsync()
@@ -915,10 +922,20 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     private void ToggleTheme()
     {
-        _settings.Theme = _settings.Theme == AppTheme.Clair ? AppTheme.Sombre : AppTheme.Clair;
+        SetTheme(_settings.Theme == AppTheme.Clair ? AppTheme.Sombre : AppTheme.Clair);
+    }
+
+    public void SetTheme(AppTheme theme)
+    {
+        if (_settings.Theme == theme && IsDarkTheme == (theme == AppTheme.Sombre))
+        {
+            return;
+        }
+
+        _settings.Theme = theme;
         _settingsService.Save(_settings);
-        IsDarkTheme = _settings.Theme == AppTheme.Sombre;
-        _applyTheme(_settings.Theme);
+        IsDarkTheme = theme == AppTheme.Sombre;
+        _applyTheme(theme);
     }
 
     private void RaiseCommandStates()

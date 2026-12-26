@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using CorrecteurFRJocelyn.ViewModels;
 
 namespace CorrecteurFRJocelyn.Views;
@@ -19,6 +20,29 @@ public partial class MainWindow : Window
             OriginalTextBox.Focus();
         };
         SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
+    }
+
+    private void ThemeMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.ContextMenu is ContextMenu menu)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = PlacementMode.Bottom;
+            menu.DataContext = DataContext;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void PinTopmostToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        bool isPinned = PinTopmostToggle.IsChecked == true;
+        Topmost = isPinned;
+        PinTopmostToggle.ToolTip = isPinned
+            ? "Désactiver le premier plan"
+            : "Toujours au premier plan";
+        PinIcon.SetResourceReference(
+            System.Windows.Shapes.Shape.FillProperty,
+            isPinned ? "AccentBrush" : "TextSecondaryBrush");
     }
 
     private void ApplyResponsiveLayout(double width)

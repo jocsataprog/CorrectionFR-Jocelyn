@@ -23,6 +23,24 @@ public partial class HistoryWindow : Window
         ChooseSelected();
     }
 
+    private void CopyDetailButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedEntry is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(_viewModel.SelectedEntry.CorrectedText);
+            _viewModel.CopyButtonLabel = "Copié";
+        }
+        catch
+        {
+            // Ignorer si le presse-papiers est verrouillé temporairement.
+        }
+    }
+
     private void ListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         ChooseSelected();
