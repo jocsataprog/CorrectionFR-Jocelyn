@@ -6,3 +6,7 @@
 *.cache
 **/_backup_avant_omniroute/
 **/_backup_ui_avant_refonte/
+
+**/output/
+Application/installer/output/
+installer/output/
