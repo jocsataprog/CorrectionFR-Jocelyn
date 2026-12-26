@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CorrecteurFR-Jocelyn/CorrecteurFR-Jocelyn.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CorrecteurFR-Jocelyn.Tests/CorrecteurFR-Jocelyn.Tests.csproj" />
+  </Folder>
+</Solution>

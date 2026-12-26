@@ -1,0 +1,170 @@
+[
+  {
+    "Id": "ORTH-002",
+    "Category": "Orthographe",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 514.4,
+    "Outputs": [
+      "Nous allons faire le n\u00E9cessaire demain.",
+      "Nous allons faire le n\u00E9cessaire demain.",
+      "Nous allons faire le n\u00E9cessaire demain."
+    ]
+  },
+  {
+    "Id": "ORTH-009",
+    "Category": "Orthographe",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 610,
+    "Outputs": [
+      "Le client souhaite obtenir un rembourssement integral.",
+      "Le client souhaite obtenir un rembourssement integral.",
+      "Le client souhaite obtenir un rembourssement integral."
+    ]
+  },
+  {
+    "Id": "ORTH-013",
+    "Category": "Orthographe",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 482.1,
+    "Outputs": [
+      "La r\u00E9union aura lieu dans la salle de conference.",
+      "La r\u00E9union aura lieu dans la salle de conference.",
+      "La r\u00E9union aura lieu dans la salle de conference."
+    ]
+  },
+  {
+    "Id": "GRAM-003",
+    "Category": "Grammaire et conjugaison",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 716.6,
+    "Outputs": [
+      "Je vous serai reconnaissant de bien vouloir r\u00E9pondre.",
+      "Je vous serai reconnaissant de bien vouloir r\u00E9pondre.",
+      "Je vous serai reconnaissant de bien vouloir r\u00E9pondre."
+    ]
+  },
+  {
+    "Id": "GRAM-009",
+    "Category": "Grammaire et conjugaison",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 522.9,
+    "Outputs": [
+      "Ce n\u0027est pas eux qui d\u00E9cide du calendrier.",
+      "Ce n\u0027est pas eux qui d\u00E9cide du calendrier.",
+      "Ce n\u0027est pas eux qui d\u00E9cide du calendrier."
+    ]
+  },
+  {
+    "Id": "GRAM-015",
+    "Category": "Grammaire et conjugaison",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 486.8,
+    "Outputs": [
+      "Je ne pense pas qu\u0027il est disponible demain.",
+      "Je ne pense pas qu\u0027il est disponible demain.",
+      "Je ne pense pas qu\u0027il est disponible demain."
+    ]
+  },
+  {
+    "Id": "GRAM-016",
+    "Category": "Grammaire et conjugaison",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 2,
+    "AverageMs": 683.4,
+    "Outputs": [
+      "Nous nous excusons pour le retard que la livraison a pris.",
+      "Nous nous excusons pour le retard que nous avons pris \u00E0 la livraison.",
+      "Nous nous excusons pour le retard que nous avons pris \u00E0 la livraison."
+    ]
+  },
+  {
+    "Id": "GRAM-019",
+    "Category": "Grammaire et conjugaison",
+    "Classification": "Occasionnel (2/3)",
+    "PassedRuns": 2,
+    "TotalRuns": 3,
+    "UniqueOutputs": 2,
+    "AverageMs": 729.2,
+    "Outputs": [
+      "Il y a plusieurs points qu\u0027il convient de clarifier avant qu\u0027on les valide.",
+      "Il y a plusieurs points qu\u0027il convient de clarifier avant qu\u0027on valide.",
+      "Il y a plusieurs points qu\u0027il convient de clarifier avant qu\u0027on valide."
+    ]
+  },
+  {
+    "Id": "ACC-005",
+    "Category": "Accords complexes",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 477.1,
+    "Outputs": [
+      "Les remarques qu\u0027il a fait \u00E9taient pertinentes.",
+      "Les remarques qu\u0027il a fait \u00E9taient pertinentes.",
+      "Les remarques qu\u0027il a fait \u00E9taient pertinentes."
+    ]
+  },
+  {
+    "Id": "ACC-009",
+    "Category": "Accords complexes",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 682.8,
+    "Outputs": [
+      "Les demandes d\u0027acc\u00E8s que j\u0027ai valid\u00E9 hier sont actives.",
+      "Les demandes d\u0027acc\u00E8s que j\u0027ai valid\u00E9 hier sont actives.",
+      "Les demandes d\u0027acc\u00E8s que j\u0027ai valid\u00E9 hier sont actives."
+    ]
+  },
+  {
+    "Id": "ACC-011",
+    "Category": "Accords complexes",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 606.2,
+    "Outputs": [
+      "Les documents et les annexes jointes au dossier sont complets.",
+      "Les documents et les annexes jointes au dossier sont complets.",
+      "Les documents et les annexes jointes au dossier sont complets."
+    ]
+  },
+  {
+    "Id": "FID-005",
+    "Category": "Fid\u00E9lit\u00E9 au sens",
+    "Classification": "Syst\u00E9matique (\u00C9chou\u00E9 3/3)",
+    "PassedRuns": 0,
+    "TotalRuns": 3,
+    "UniqueOutputs": 1,
+    "AverageMs": 1154.2,
+    "Outputs": [
+      "Merci de contacter Joc-elyn au 06 12 34 56 78 d\u00E8s que possible.",
+      "Merci de contacter Joc-elyn au 06 12 34 56 78 d\u00E8s que possible.",
+      "Merci de contacter Joc-elyn au 06 12 34 56 78 d\u00E8s que possible."
+    ]
+  }
+]
